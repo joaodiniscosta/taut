@@ -1,9 +1,8 @@
 import fontFile from "@fontsource-variable/saira/files/saira-latin-wght-normal.woff2?url";
 import { useEffect, useMemo, useState } from "react";
 import { conclusion, findings, toCsv, toHtml, toJson } from "../lib/report";
+import { save } from "../lib/save";
 import { NAME } from "../name";
-
-const save = (name, text, type) => { const url = URL.createObjectURL(new Blob([text], { type })); const a = document.createElement("a"); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000); };
 
 // The report carries its typeface with it, so that it looks the same wherever it is opened.
 let font = null;

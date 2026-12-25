@@ -73,7 +73,7 @@ export function Bench({ session, state, stage }) {
           <li key={p.id} className={u.revoked || u.expired ? "revoked" : u.used > 0.999 ? "full" : ""}>
             <div className="who" ref={(n) => { lefts.current[i] = n; }}><i>{i + 1}</i><b>{p.label || "Unnamed"}</b><span className={p.anyone ? "warn" : ""}>{p.anyone ? "Any payee" : p.payees.map((x) => x.name).join(", ") || "No payee yet"}</span></div>
             <div className="load" ref={(n) => { rights.current[i] = n; }}>
-              <b>{u.revoked ? "Revoked" : u.expired ? "Expired" : live ? <>{euro(u.left)}<i className={fromMoney(u.left) >= 1e4 ? "roomy" : ""}> left</i></> : euro(fromMoney(u.limit))}</b><span>{live ? `of ${euro(u.limit)} ${periodOf(limit.period).each}` : periodOf({ once: 0, day: 86400, week: 604800, month: 2592000 }[p.period]).each}</span>
+              <b>{state.stopped ? "Stopped" : u.revoked ? "Revoked" : u.expired ? "Expired" : live ? <>{euro(u.left)}<i className={fromMoney(u.left) >= 1e4 ? "roomy" : ""}> left</i></> : euro(fromMoney(u.limit))}</b><span>{live ? `of ${euro(u.limit)} ${periodOf(limit.period).each}` : periodOf({ once: 0, day: 86400, week: 604800, month: 2592000 }[p.period]).each}</span>
               {live && !state.closed && !u.expired && <button type="button" className="link" disabled={Boolean(robbery && !robbery.done)} onClick={() => (u.revoked ? session.restore(i) : session.revoke(i))} aria-label={`${u.revoked ? "Restore" : "Revoke"} ${p.label}`}>{u.revoked ? "Restore" : "Revoke"}</button>}
             </div>
           </li>); })}

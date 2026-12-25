@@ -26,7 +26,7 @@ export function Headline({ session, state }) {
   return (
     <div className="headline" role="status">
       <strong><Counting value={fromMoney(worst.total)} /></strong>
-      <p>is the most this agent could cost you by {dayOf(session.until())}. <span>{worst.total === 0n ? "Every permission is closed." : worst.open === 0n ? "None of it can go to a payee you did not list." : `${euro(worst.open)} of it could go to anyone.`}{worst.topped > worst.total && <i className="roomy"> That is all the account holds: with more money in it, up to {euro(worst.topped)}.</i>}</span></p>
+      <p>is the most this agent could cost you by {dayOf(session.until())}. <span>{state.stopped ? "The guardian stopped it for good." : worst.total === 0n ? "Every permission is closed." : worst.open === 0n ? "None of it can go to a payee you did not list." : `${euro(worst.open)} of it could go to anyone.`}{worst.topped > worst.total && <i className="roomy"> That is all the account holds: with more money in it, up to {euro(worst.topped)}.</i>}</span></p>
     </div>
   );
 }

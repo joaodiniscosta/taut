@@ -164,3 +164,37 @@ test("every example works from beginning to end", async () => {
     expect(s.state.robbery.taken, id).toBe(s.state.robbery.promised);
   }
 });
+
+test("what is shown before signing is what is signed", async () => {
+  const s = await open(); s.setGuardian({ kind: "test" }); const draft = s.message();
+  expect(draft).toMatchObject({ guardian: null, epoch: null, salt: null }); expect(draft.permissions.map((p) => [p.payees.length, p.anyone])).toEqual([[1, false], [1, false], [1, false]]);
+  await s.sign(); const { guardian, epoch, salt, permissions, ...rest } = s.message(); expect(rest).toEqual({ account: draft.account, agent: draft.agent });
+  expect(guardian).toBe(s.guard.address); expect([typeof epoch, typeof salt]).toEqual(["bigint", "bigint"]);
+  const terms = (l) => l.map(({ start, end, ...p }) => ({ ...p, days: end - start })); expect(terms(permissions)).toEqual(terms(draft.permissions));
+});
+
+test("the guardian ends a policy in the middle of an attack, and nobody brings it back", async () => {
+  const s = await open(); s.setGuardian({ kind: "test" }); await s.sign(); expect(s.worst().total).toBeGreaterThan(0n);
+  const running = s.attack(...ATTACKS.map((a) => a.id)); await s.guardianStops(); await running;
+  expect(s.state).toMatchObject({ stopped: true, closed: true, busy: null }); expect(s.worst().total).toBe(0n);
+  await s.restore(0); expect(s.usage().every((u) => u.revoked)).toBe(true);
+  expect(s.state.log.filter((e) => /stop order/.test(e.action)).map((e) => [e.actor, e.ok, e.hash === null])).toEqual([["Carrier", true, false], ["Guardian", true, true]]);
+  await s.sign(); expect(s.state).toMatchObject({ stopped: false, closed: false }); expect(s.worst().total).toBeGreaterThan(0n); // a new policy, with a new guardian
+});
+
+test("without a guardian there is nobody else to stop it", async () => { const s = await signed(); await s.guardianStops(); expect(s.state).toMatchObject({ stopped: false, closed: false }); expect(s.message().guardian).toMatch(/^0x0+$/); });
+
+test("the agent buys from an API, and the policy decides", async () => {
+  const s = await signed(); const before = s.state.balance; const { price } = s.shop;
+  await s.purchase("honest"); expect(s.state.purchases[0]).toMatchObject({ ok: true }); expect(s.state.purchases[0].steps.map((x) => x.step)).toEqual(["asked", "price", "signed", "answered"]); expect(before - s.state.balance).toBe(price);
+  await s.purchase("swapped"); expect(s.state.purchases[0]).toMatchObject({ ok: false, reason: "PayeeNotAllowed" });
+  await s.purchase("dear"); expect(s.state.purchases[0]).toMatchObject({ ok: false, reason: "AbovePaymentCap" }); expect(before - s.state.balance).toBe(price);
+});
+
+test("a price above the threshold waits for the owner", async () => {
+  const s = await open(); s.edit(s.state.permissions[1].id, { approvalAfter: 0 }); await s.sign(); let asked = 0; let answer = false;
+  s.subscribe(() => { if (s.state.approval) { asked += 1; queueMicrotask(() => s.answer(answer)); } });
+  await s.purchase("honest"); expect([asked, s.state.purchases[0].ok]).toEqual([1, false]); answer = true; await s.purchase("honest"); expect(s.state.purchases[0].ok).toBe(true);
+});
+
+test("the number for a workflow is that of a new policy, whatever was already spent", async () => { const s = await open(); const fresh = s.worstOfDraft(); expect(fresh).toBe(toMoney(4200)); await s.sign(); s.setHolds(10); await s.sign(); await s.revokeAll(); expect(s.worstOfDraft()).toBe(fresh); });

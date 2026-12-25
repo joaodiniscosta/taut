@@ -2,6 +2,7 @@ import { useState } from "react";
 import { PERIODS, euro } from "../lib/money";
 import { payee } from "../lib/payees";
 import { EXAMPLES, MAX_ROWS } from "../session";
+import { WhatYouSign } from "./Signed";
 
 export const Problem = ({ state }) => state.problem && <p className="problem" role="alert">{state.problem}</p>;
 
@@ -54,8 +55,11 @@ export function Policy({ session, state }) {
           <label>Test funds in the account<Amount label="Test funds in the account" value={holds} empty="0" onChange={(v) => session.setHolds(Number(v) || 0)} /></label>
           <label>Policy valid for<select value={valid} onChange={(e) => session.setValid(Number(e.target.value))}>{[[7, "7 days"], [30, "30 days"], [90, "90 days"], [365, "a year"]].map(([d, n]) => <option key={d} value={d}>{n}</option>)}</select></label>
           <label>Count the worst case over<select value={horizon} onChange={(e) => session.setHorizon(Number(e.target.value))}>{[[7, "7 days"], [30, "30 days"], [90, "90 days"], [365, "a year"]].map(([d, n]) => <option key={d} value={d}>{n}</option>)}</select></label>
+          <label className="who-stops">Who else can stop it<select value={state.guardian.kind} onChange={(e) => session.setGuardian({ kind: e.target.value })}><option value="none">Nobody</option><option value="test">A guardian for this test</option><option value="address">A guardian of mine</option></select></label>
+          {state.guardian.kind === "address" && <label className="wide">Address of the guardian<input value={state.guardian.address} placeholder="0x…" maxLength="42" spellCheck="false" autoCapitalize="off" autoComplete="off" onChange={(e) => session.setGuardian({ address: e.target.value.trim() })} /></label>}
           {short && <p className="small">The account holds less than these limits allow. If more money comes in, the agent could cost up to {euro(worst.topped)}.</p>}
         </div>
+        <WhatYouSign session={session} state={state} />
       </section>
     </div>
   );

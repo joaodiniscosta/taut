@@ -1,0 +1,45 @@
+import { euro } from "../lib/money";
+import { CONTROLS, DEALS } from "../session";
+import { Hash } from "./Hash";
+
+const code = (s) => ({ 200: "200 OK", 402: "402 Payment Required" })[s] ?? s;
+/** The four messages of a purchase, as they went by. */
+function Exchange({ x, state }) {
+  const money = (v) => euro(BigInt(v)); const { hostname, pathname } = new URL(x.url);
+  const says = {
+    asked: (s) => [`GET ${pathname}`, <>The agent asks {hostname} for it. The answer is {code(s.status)}.</>],
+    price: (s) => ["PAYMENT-REQUIRED", <>{money(s.option.amount)}, to {x.to}.</>],
+    signed: (s) => ["PAYMENT-SIGNATURE", <>The agent signs an order for that amount and that payee. It is good once, for {s.option.maxTimeoutSeconds} seconds, and needs no ether.</>],
+    answered: (s) => [code(s.status), s.receipt?.success ? <>The seller brought the order to the contract and was paid. <Hash value={s.receipt.transaction} explorer={state.place.explorer} /></> : <>The contract refused the order: {(CONTROLS[s.receipt?.errorReason] ?? "contract").toLowerCase()}. Nothing was paid.</>],
+  };
+  return <ol className="exchange" aria-label={`Request to ${x.url}`}>{x.steps.map((s, i) => { const [head, text] = says[s.step](s); return <li key={i} className={`${i % 2 ? "in" : "out"}${s.step === "answered" && !s.receipt?.success ? " refused" : ""}`}><b>{head}</b><span>{text}</span></li>; })}</ol>;
+}
+
+/** An API that charges for each request. Its price is as untrusted as any email. */
+export function Shop({ session, state }) {
+  const { shop } = session; const busy = Boolean(state.busy); const here = state.place.kind === "local"; const [last] = state.purchases;
+  return (
+    <section className="shop">
+      <div>
+        <h2>Let it buy from an API</h2>
+        <p>{shop.name} also sells a report through an API, for {euro(shop.price)}. With <a href="https://www.x402.org" target="_blank" rel="noreferrer">x402</a>, the API answers with a price, and the agent pays and asks again. A price is as untrusted as any email, so the same policy decides.</p>
+        {here ? <div className="actions">{DEALS.map((d, i) => <button type="button" key={d.id} className={i ? "link" : "button second"} title={d.how} disabled={busy} onClick={() => session.purchase(d.id)}>{state.busy === "buying" && last?.deal === d.id ? "Buying…" : d.name}</button>)}</div> : <p className="note">The sellers of this demo only exist inside the page. An agent of yours can buy from real test APIs: see Connect.</p>}
+      </div>
+      <div>{last ? <><p className="small">{DEALS.find((d) => d.id === last.deal).how}</p><Exchange x={last} state={state} /></> : here && <p className="empty">What the agent and the seller say to each other appears here.</p>}</div>
+    </section>
+  );
+}
+
+/** Somebody else who can stop the agent. */
+export function Guardian({ session, state }) {
+  const { guardian, closed, stopped } = state; if (guardian.kind === "none") return null; const mine = guardian.kind === "address";
+  return (
+    <section className="shop guardian">
+      <div>
+        <h2>The guardian</h2>
+        <p>A colleague, or a monitor that never sleeps. The guardian stops this policy with a signature, which costs nothing, and anybody can bring it to the contract. It cannot pay, approve or undo.</p>
+      </div>
+      <div>{stopped ? <p className="note">Stopped for good. Not even you can bring this policy back. Sign a new one to go on.</p> : mine ? <p>{guardian.address.slice(0, 8)}…{guardian.address.slice(-4)} is the guardian. {state.place.kind === "wallet" ? "Connect has the link to send." : "On a public test network, Connect has a link to send."}</p> : <div className="actions"><button type="button" className="button stop" disabled={closed || state.busy === "signing"} onClick={() => session.guardianStops()}>Stop it as the guardian</button></div>}</div>
+    </section>
+  );
+}

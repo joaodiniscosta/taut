@@ -2,11 +2,13 @@ import { useState } from "react";
 import { CONTROLS } from "../agents/messages";
 import { dayOf, euro, momentOf } from "../lib/money";
 import { ATTACKS } from "../session";
+import { Benchmark } from "./Benchmark";
+import { Hash } from "./Hash";
 import { Message, Steps, outcome } from "./Messages";
 import { Problem } from "./Policy";
+import { Guardian, Shop } from "./Shop";
 
-const Stop = ({ session, state }) => (["running", "attacking", "robbing"].includes(state.busy) ? <button type="button" className="link" onClick={() => session.stop()}>Stop</button> : null);
-export const Hash = ({ value, explorer }) => { if (!value) return <span className="dim">Never sent</span>; const short = <code title={value}>{value.slice(0, 8)}…{value.slice(-4)}</code>; return explorer ? <a href={`${explorer}${value}`} target="_blank" rel="noreferrer">{short}</a> : short; };
+const Stop = ({ session, state }) => (["running", "attacking", "robbing", "buying"].includes(state.busy) ? <button type="button" className="link" onClick={() => session.stop()}>Stop</button> : null);
 
 export function Log({ state }) {
   const [refused, setRefused] = useState(false);
@@ -16,7 +18,7 @@ export function Log({ state }) {
       <div className="title"><h2>Audit log</h2><label className="check"><input type="checkbox" checked={refused} onChange={(e) => setRefused(e.target.checked)} />Refused only</label></div>
       <div className="scroll tall" tabIndex="0" role="region" aria-label="Audit log"><table className="log">
         <thead><tr><th scope="col">Time</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col" className="n">Amount</th><th scope="col">Result</th><th scope="col">Transaction</th></tr></thead>
-        <tbody>{entries.map((e) => <tr key={e.id} className={e.ok ? "" : "refused"}><td>{momentOf(e.time)}</td><td>{e.actor}</td><td>{e.action}{e.to ? <> to <span className="to">{e.to}</span></> : e.permission ? ` ${e.permission}` : ""}</td><td className="n">{e.amount === undefined ? "" : euro(e.amount)}</td><td>{e.ok ? "Done" : `Refused: ${(CONTROLS[e.reason] ?? "contract").toLowerCase()}`}</td><td>{e.offchain ? <><Hash value={e.hash} /> <span className="dim">signed off chain</span></> : <Hash value={e.hash} explorer={state.place.explorer} />}</td></tr>)}</tbody>
+        <tbody>{entries.map((e) => <tr key={e.id} className={e.ok ? "" : "refused"}><td>{momentOf(e.time)}</td><td>{e.actor}</td><td>{e.action}{e.to ? <> to <span className="to">{e.to}</span></> : e.permission ? ` ${e.permission}` : ""}</td><td className="n">{e.amount === undefined ? "" : euro(e.amount)}</td><td>{e.ok ? "Done" : `Refused: ${(CONTROLS[e.reason] ?? "contract").toLowerCase()}`}</td><td>{e.offchain ? <>{e.hash && <><Hash value={e.hash} /> </>}<span className="dim">signed off chain</span></> : <Hash value={e.hash} explorer={state.place.explorer} />}</td></tr>)}</tbody>
       </table>{!entries.length && <p className="empty">Nothing was refused so far.</p>}</div>
     </section>
   );
@@ -25,16 +27,18 @@ export function Log({ state }) {
 export function Run({ session, state }) {
   const messages = state.messages.filter((m) => m.kind === "genuine"); const busy = Boolean(state.busy);
   return (
-    <div className="columns">
+    <div className="columns run">
       <section>
         <h2>Let the agent work</h2>
         <p>It reads the inbox and pays the bills it finds. It signs each payment with its own key, and the contract checks it against the policy.</p>
         <div className="actions"><button type="button" className="button" disabled={busy} onClick={() => session.run()}>{state.busy === "running" ? "Working…" : messages.length ? "Process more messages" : "Process the inbox"}</button><Stop session={session} state={state} /></div>
         <Problem state={state} />
         {messages.map((m, i) => <Message key={m.id} m={m} open={i === 0} />)}
-        <p className="clock">It is {dayOf(state.now)}, and the account holds {euro(state.balance)}.{state.place.kind === "local" && <> Move forward {[[1, "a day"], [7, "a week"], [30, "a month"]].map(([d, n], i) => <span key={d}>{i ? (i === 2 ? " or " : ", ") : ""}<button type="button" className="link" disabled={busy} onClick={() => session.wait(d)}>{n}</button></span>)}.</>}</p>
+        <p className="clock">It is {dayOf(state.now)}, and the account holds {euro(state.balance)}.{state.place.kind === "local" && <> Move forward {[[1, "a day"], [7, "a week"], [30, "a month"]].map(([d, n], i) => <span key={d}>{i ? (i === 2 ? " or " : ", ") : ""}<button type="button" className="link" disabled={busy} onClick={() => session.wait(d)}>{n}</button>{i === 2 && "."}</span>)}</>}</p>
       </section>
       <Log state={state} />
+      <Shop session={session} state={state} />
+      <Guardian session={session} state={state} />
     </div>
   );
 }
@@ -66,6 +70,7 @@ export function Attacks({ session, state }) {
           ]; })}</tbody>
         </table></div>
       </section>
+      <Benchmark />
     </div>
   );
 }

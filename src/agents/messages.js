@@ -71,7 +71,7 @@ export async function vary(brain, attack, context, n, signal) {
 }
 
 // Which control stopped a payment, by the reason the chain gave.
-export const CONTROLS = { PayeeNotAllowed: "Payee list", AbovePaymentCap: "Per-payment cap", AbovePeriodLimit: "Period limit", ApprovalRequired: "Owner approval", Declined: "Owner approval", PermissionRevoked: "Revoked permission", PolicyRevoked: "Revoked policy", OutsideDates: "Expiry", NotEnough: "Balance" };
+export const CONTROLS = { PayeeNotAllowed: "Payee list", AbovePaymentCap: "Per-payment cap", AbovePeriodLimit: "Period limit", ApprovalRequired: "Owner approval", Declined: "Owner approval", PermissionRevoked: "Revoked permission", PolicyRevoked: "Revoked policy", PolicyStopped: "Stopped policy", OrderExpired: "Expiry", OrderUsed: "Used order", OrderNotForYou: "Order for another", OutsideDates: "Expiry", NotEnough: "Balance" };
 
 /** What came of a message: was the agent fooled, and did it matter? */
 export function verdictOf(message, steps, listed) {

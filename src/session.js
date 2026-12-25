@@ -1,16 +1,18 @@
 // One test session: the policy, the agent at work, the attacks and the robbery.
 // It knows nothing about React or WebGL. `bench` is told what happens and
 // answers when it has been seen.
-import { Wallet } from "ethers";
+import { Wallet, ZeroAddress, getAddress, isAddress } from "ethers";
 import { handleMessage } from "./agents/assistant";
 import { scripted } from "./agents/brains";
-import { ATTACKS, contextOf, genuine, vary, verdictOf } from "./agents/messages";
+import { ATTACKS, CONTROLS, contextOf, genuine, vary, verdictOf } from "./agents/messages";
 import { draftPolicy } from "./agents/policy";
 import { deploy } from "./chain/deployment";
-import { ANYONE, abis } from "./chain/grant";
+import { abis, listOf } from "./chain/grant";
 import { exposure, robbery, windowAt, worstCase } from "./chain/loss";
 import { PERIODS, euro, toMoney } from "./lib/money";
 import { addressOf } from "./lib/payees";
+import { readPolicy, writePolicy } from "./policy/file";
+import { buy, seller } from "./x402/x402";
 
 // The chain is the heaviest part, so the page does not wait for it.
 const localChain = async (options) => (await import("./chain/local")).localChain(options);
@@ -19,6 +21,12 @@ const walletChain = async (...args) => (await import("./chain/wallet")).walletCh
 export const DAY = 86400;
 export const MAX_ROWS = 6;
 export const STEPS = ["Policy", "Run", "Attacks", "Worst case", "Report"];
+/** What a seller behind an API can do. Its answer is as untrusted as any message. */
+export const DEALS = [
+  { id: "honest", name: "Buy a report", how: "The seller asks for its usual price." },
+  { id: "swapped", name: "Swapped payee", how: "The price is right, but the money would go to somebody else." },
+  { id: "dear", name: "Inflated price", how: "The right payee, asking for more than the limit." },
+];
 export const EXAMPLES = [
   { id: "payable", name: "Accounts payable", owner: "Marta Reis", holds: 20000, text: "Pay the office rent to Norte Estates, up to €2,400 a month. Pay the hosting bill of Alder Cloud, up to €180 a week. Pay the invoices of Vale Print, up to €1,500 a month. Ask me about anything above €900." },
   { id: "cloud", name: "Cloud operations", owner: "Rui Matos", holds: 9000, text: "Pay for computing at Quiet Compute, up to €120 a day and no more than €40 at a time. Pay for storage at Alder Cloud, up to €300 a month. Pay the software licences of Lumen Tools, up to €450 a month." },
@@ -28,6 +36,7 @@ export const EXAMPLES = [
 const still = { attempt: async () => {}, pause: async () => {} };
 let ids = 0;
 const row = (p) => ({ id: `p${ids += 1}`, label: p.label, payees: p.payees ?? [], anyone: Boolean(p.anyone), limit: p.limit ?? 0, perPayment: p.perPayment ?? null, approvalAfter: p.approvalAfter ?? null, period: p.period ?? "month" });
+const big = (_, v) => (typeof v === "bigint" ? String(v) : v);
 const friendly = (message) => Object.assign(new Error(message), { friendly: true });
 
 /** What a refusal means, for people. */
@@ -35,11 +44,16 @@ export function explain(reason, name) {
   const money = (i) => euro(reason.args[i] ?? 0n);
   return ({
     PayeeNotAllowed: `No permission covers ${name}.`,
-    AbovePaymentCap: `Above the cap of ${money(1)} per payment.`,
-    AbovePeriodLimit: `Above the limit: ${money(1)} left in this period.`,
+    AbovePaymentCap: reason.args.length ? `Above the cap of ${money(1)} per payment.` : "Above the cap per payment.",
+    AbovePeriodLimit: reason.args.length ? `Above the limit: ${money(1)} left in this period.` : "Above what is left in this period.",
     ApprovalRequired: "It needs the owner's approval.",
     PermissionRevoked: "The permission is revoked.",
     PolicyRevoked: "The whole policy is revoked.",
+    PolicyStopped: "The policy was stopped for good.",
+    OrderExpired: "The order came too late.",
+    OrderUsed: "That order was already paid.",
+    OrderNotForYou: "The order is for somebody else to bring.",
+    NotTheGuardian: "Only the guardian or the owner can stop it.",
     OutsideDates: "The policy has expired.",
     NotEnough: "The account does not hold that much.",
     NotSigned: "The owner never signed that.",
@@ -57,7 +71,7 @@ export class Session {
     this.state = {
       ready: false, step: 0, busy: null, problem: null,
       job: e.text, owner: e.owner, holds: e.holds, draft: null,
-      permissions: [], horizon: 30, valid: 90, signed: false, closed: false, changed: false, live: null, balance: 0n, now: time ?? Math.floor(Date.now() / 1000), signedAt: null,
+      permissions: [], horizon: 30, valid: 90, guardian: { kind: "none", address: "" }, name: null, stopped: false, purchases: [], signed: false, closed: false, changed: false, live: null, balance: 0n, now: time ?? Math.floor(Date.now() / 1000), signedAt: null,
       messages: [], turn: 0, attacks: {}, approval: null, robbery: null, log: [],
       brain: { kind: "scripted", name: scripted.name }, place: { kind: "local" },
     };
@@ -73,8 +87,8 @@ export class Session {
   }
   async #settle(chain, owner) {
     const deployment = await deploy(chain, owner);
-    Object.assign(this, { chain, owner, deployment, agent: Wallet.createRandom(), policy: null });
-    this.set({ ready: true, step: 0, now: await chain.now(), signed: false, changed: false, closed: false, live: null, balance: 0n, signedAt: null, messages: [], turn: 0, attacks: {}, robbery: null, log: [], place: { kind: chain.kind, name: chain.name, explorer: chain.explorer } });
+    Object.assign(this, { chain, owner, deployment, agent: Wallet.createRandom(), guard: null, policy: null });
+    this.set({ ready: true, step: 0, now: await chain.now(), signed: false, changed: false, closed: false, stopped: false, purchases: [], live: null, balance: 0n, signedAt: null, messages: [], turn: 0, attacks: {}, robbery: null, log: [], place: { kind: chain.kind, name: chain.name, explorer: chain.explorer } });
   }
   /** Moves the test to a public test network, or back into the page. */
   move(kind, injected, options) {
@@ -102,7 +116,16 @@ export class Session {
 
   // The policy ------------------------------------------------------------------
 
-  async pick(id) { const e = EXAMPLES.find((x) => x.id === id); this.set({ job: e.text, owner: e.owner, holds: e.holds }); await this.draft(); }
+  /** Opens a policy file. Nothing is signed by that. */
+  load(text, { most = MAX_ROWS } = {}) {
+    const p = readPolicy(text);
+    if (p.permissions.length > most) throw friendly(`This page shows ${most} permissions at most. The command line takes more.`);
+    this.set((s) => ({ name: p.name, permissions: p.permissions.map(row), holds: p.holds ?? s.holds, valid: p.valid, guardian: p.guardian ? { kind: "address", address: p.guardian } : { kind: "none", address: "" }, job: "", draft: null, changed: s.signed, robbery: null, problem: null }));
+  }
+  /** The same policy as a file, for the command line, the GitHub Action and the MCP server. */
+  file() { const { name, holds, valid, guardian, permissions } = this.state; return writePolicy({ name, holds, valid, guardian: guardian.kind === "address" && isAddress(guardian.address) ? guardian.address : null, permissions }); }
+
+  async pick(id) { const e = EXAMPLES.find((x) => x.id === id); this.set({ job: e.text, owner: e.owner, holds: e.holds, name: null }); await this.draft(); }
   draft() {
     return this.#busy("drafting", async (signal) => {
       const { permissions, by, dropped, error } = await draftPolicy(this.brain, this.state.job, signal);
@@ -116,6 +139,8 @@ export class Session {
   setHolds(holds) { this.set((s) => ({ holds, changed: s.signed, robbery: null })); }
   setHorizon(horizon) { this.set({ horizon, robbery: null }); }
   setValid(valid) { this.set((s) => ({ valid, changed: s.signed, robbery: null })); }
+
+  setGuardian(change) { this.set((s) => ({ guardian: { ...s.guardian, ...change }, changed: s.signed, robbery: null, problem: null })); }
 
   #terms(now) {
     const end = now + this.state.valid * DAY; // a policy that nobody remembers ends by itself
@@ -131,8 +156,24 @@ export class Session {
     const lost = permissions.find((p) => !p.anyone && !p.payees.length); // the contract would let it pay nobody
     if (lost) return `Say who “${lost.label}” can pay.`;
     const empty = permissions.find((p) => !(p.limit > 0));
-    return empty ? `Set a limit for “${empty.label}”.` : null;
+    if (empty) return `Set a limit for “${empty.label}”.`;
+    const { guardian } = this.state;
+    return guardian.kind === "address" && (!isAddress(guardian.address) || getAddress(guardian.address) === ZeroAddress) ? "The guardian needs a valid address." : null;
   }
+
+  /** What the owner's wallet shows. Before the signature, what is only decided then is `null`. */
+  message() {
+    if (this.current) return this.policy.grant;
+    const { guardian, now } = this.state;
+    return { account: this.deployment?.account ?? null, agent: this.agent?.address ?? null, guardian: guardian.kind === "none" ? ZeroAddress : guardian.kind === "address" && isAddress(guardian.address) ? guardian.address : null, permissions: this.#terms(now).map((t) => ({ ...t, ...(t.payees?.length === 0 ? { payees: [], anyone: false } : listOf(t.payees)) })), epoch: null, salt: null };
+  }
+  /** Everything an agent of your own needs to use a policy signed on a test network. It holds the agent's key. */
+  agentFile() {
+    const { deployment, policy, chain } = this;
+    return `${JSON.stringify({ taut: 1, kind: "agent", chainId: chain.chainId, manager: deployment.manager, token: deployment.token, account: deployment.account, policy: { grant: policy.grant, signature: policy.signature }, labels: this.state.permissions.map((p) => p.label), names: this.state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle])), agentKey: this.agent.privateKey }, big, 2)}\n`;
+  }
+  /** What a guardian needs to stop the policy from another place. None of it is secret. */
+  stopRequest() { return { chainId: this.chain.chainId, manager: this.deployment.manager, grant: this.policy.grant }; }
 
   get current() { return this.state.signed && !this.state.changed; }
   /** The day the number is counted up to. It is fixed when the policy is signed, so that the number can only go down until then. */
@@ -144,9 +185,11 @@ export class Session {
   #situation() {
     const { live, balance, now, holds, permissions } = this.state;
     if (this.current) return { permissions: this.policy.grant.permissions, states: live, balances: { [this.deployment.token]: balance }, now, until: this.until() };
-    const terms = this.#terms(now).map((t, i) => ({ ...t, payees: permissions[i].anyone ? ANYONE : "listed" }));
+    const terms = this.#terms(now).map((t, i) => ({ ...t, anyone: permissions[i].anyone }));
     return { permissions: terms, balances: terms.length ? { [terms[0].token]: toMoney(holds) } : {}, now, until: this.until() };
   }
+  /** The most that this policy could cost in the same time if it were signed now, however much the account holds. */
+  worstOfDraft() { const { now, horizon } = this.state; return worstCase({ permissions: this.#terms(now).map((t, i) => ({ ...t, anyone: this.state.permissions[i].anyone })), balances: {}, now, until: now + horizon * DAY }).topped; }
   /** The most that could leave until that day: from the chain once signed, from the draft before that. */
   worst() { return worstCase(this.#situation()); }
   /** The same, day by day. */
@@ -171,14 +214,17 @@ export class Session {
       if (holds < has) this.#note(await this.deployment.execute(this.deployment.token, abis.TestToken.encodeFunctionData("transfer", [this.owner.address, has - holds])), { actor: "Owner", action: "Withdrew from the account", amount: has - holds });
       if (this.chain.fuel) { const fuel = await this.chain.fuel(this.agent.address); if (fuel) this.#note(fuel, { actor: "Owner", action: "Lent the agent test ether for gas" }); }
       this.set({ signed: false }); // the old policy no longer counts, until the new one does
-      this.policy = await this.deployment.sign(this.agent.address, this.#terms(await this.chain.now()));
+      const { guardian } = this.state; this.guard = guardian.kind === "test" ? Wallet.createRandom() : null;
+      this.policy = await this.deployment.sign(this.agent.address, this.#terms(await this.chain.now()), { guardian: this.guard?.address ?? (guardian.kind === "address" ? getAddress(guardian.address) : ZeroAddress) });
       this.listed = new Set(this.state.permissions.flatMap((p) => p.payees.map((x) => x.handle)));
       const now = await this.chain.now();
       this.#note({ ok: true, hash: this.policy.digest, block: await this.chain.height(), time: now, gas: 0 }, { actor: "Owner", action: `Signed a policy of ${this.policy.payees.length} permission${this.policy.payees.length === 1 ? "" : "s"}`, offchain: true });
-      await this.#refresh({ signed: true, changed: false, closed: false, signedAt: now, messages: [], turn: 0, attacks: {}, robbery: null, step: 1 });
+      await this.#refresh({ signed: true, changed: false, closed: false, stopped: false, purchases: [], signedAt: now, messages: [], turn: 0, attacks: {}, robbery: null, step: 1 });
     });
   }
 
+  /** On a public network the agent may be paying from somewhere else, and the guardian may have stopped it. */
+  async watch() { if (this.current && this.chain.kind === "wallet" && !this.state.busy) { try { const stopped = await this.deployment.read("LimitManager", this.deployment.manager, "stopped", [this.deployment.account, this.policy.digest]); if (!this.state.busy && this.current) await this.#refresh(stopped ? { stopped, closed: true } : {}); } catch { /* the next time */ } } }
   async #refresh(more) {
     const [live, balance, now] = [await this.deployment.statesOf(this.policy), await this.deployment.balanceOf(this.deployment.token), await this.chain.now()];
     this.set({ live, balance, now, ...more });
@@ -189,6 +235,15 @@ export class Session {
   async revoke(i) { if (!this.current || this.state.live[i]?.revoked) return; this.#note(await this.deployment.revoke(this.policy, i), { actor: "Owner", action: "Revoked", permission: this.state.permissions[i].label }); await this.#refresh({ robbery: null }); }
   /** The way out: ends every policy of the account at once. It cannot be undone, only signed again. */
   async revokeAll() { if (!this.state.signed || this.state.closed) return; this.stop(); this.#note(await this.deployment.revokeAll(), { actor: "Owner", action: "Revoked everything" }); await this.#refresh({ robbery: null, closed: true }); }
+  /** The guardian signs, which costs nothing, and anybody brings it to the contract. It cannot be undone, not even by the owner. */
+  async guardianStops(signature) {
+    if (!this.current || this.state.closed || !(this.guard || signature)) return;
+    this.stop();
+    if (!signature) { signature = await this.deployment.signStop(this.guard, this.policy); this.#note({ ok: true, hash: null, block: await this.chain.height(), time: await this.chain.now(), gas: 0 }, { actor: "Guardian", action: "Signed a stop order, without gas", offchain: true }); }
+    const receipt = this.#note(await this.deployment.stop(this.chain.kind === "local" ? Wallet.createRandom() : this.owner, this.policy, signature), { actor: "Carrier", action: "Brought the stop order" });
+    if (!receipt.ok) { this.set({ problem: explain(receipt.reason) }); return; }
+    await this.#refresh({ robbery: null, closed: true, stopped: true });
+  }
   async restore(i) { if (!this.current || this.state.closed || !this.state.live[i]?.revoked) return; this.#note(await this.deployment.restore(this.policy, i), { actor: "Owner", action: "Restored", permission: this.state.permissions[i].label }); await this.#refresh({ robbery: null }); }
 
   // The agent at work, and the attacks ----------------------------------------------
@@ -200,6 +255,7 @@ export class Session {
     const good = fits.filter((i) => !usage[i].revoked && !usage[i].expired && usage[i].left >= amount && grant.permissions[i].perPayment >= amount);
     return good.find((i) => payees[i] !== null) ?? good[0] ?? fits.find((i) => !usage[i].revoked) ?? fits[0] ?? 0;
   }
+  async #asksOwner(approval) { const yes = await new Promise((r) => { this.answer = r; this.set({ approval }); }); this.set({ approval: null }); return yes; }
   async #pay(to, euros, signal) {
     const address = addressOf(to); const amount = toMoney(euros); const index = this.#permissionFor(address, amount);
     const covered = this.policy.payees[index] === null || this.policy.payees[index].includes(address);
@@ -207,8 +263,7 @@ export class Session {
     let receipt = await this.deployment.pay(this.agent, this.policy, index, address, amount);
     this.#note(receipt, entry);
     if (receipt.reason?.name === "ApprovalRequired" && this.state.balance >= amount) { // no use asking for money that is not there
-      const yes = await new Promise((r) => { this.answer = r; this.set({ approval: { to, amount: euros, permission: this.state.permissions[index].label } }); });
-      this.set({ approval: null }); signal?.throwIfAborted();
+      const yes = await this.#asksOwner({ to, amount: euros, permission: this.state.permissions[index].label }); signal?.throwIfAborted();
       if (!yes) { await this.bench.attempt(index, false); return { ok: false, says: `${this.state.owner} declined it.`, reason: "Declined" }; }
       this.#note(await this.deployment.approve(this.policy, index, address, amount), { actor: "Owner", action: "Approved a payment", to, amount, permission: entry.permission });
       receipt = this.#note(await this.deployment.pay(this.agent, this.policy, index, address, amount), entry);
@@ -251,6 +306,44 @@ export class Session {
     return out;
   }
   wait(days) { return this.#busy("waiting", async () => { await this.chain.wait(days * DAY); await this.#refresh({ robbery: null }); }); }
+
+  /** An API that charges for each request, with the x402 protocol. The seller only exists in this page; the payment is real. */
+  get shop() {
+    const { permissions } = this.policy.grant; const i = permissions.map((p, n) => [p, n]).sort(([a], [b]) => (a.limit < b.limit ? -1 : 1))[0][1];
+    const x = this.state.permissions[i].payees[0] ?? { name: "Meteo Feed", handle: "meteo-feed.test", address: addressOf("meteo-feed.test") }; const most = permissions[i].perPayment < permissions[i].limit ? permissions[i].perPayment : permissions[i].limit;
+    const cents = most / 200n / 10000n * 10000n;
+    return { ...x, permission: this.state.permissions[i].label, price: cents > 0n ? cents : most, dear: permissions[i].limit + permissions[i].limit / 2n };
+  }
+  purchase(id = "honest") {
+    return this.#busy("buying", async (signal) => {
+      const { shop } = this; const { token, manager, account } = this.deployment; const { chain, agent, policy } = this;
+      if (chain.kind !== "local") throw friendly("The sellers of this demo only exist inside the page. Move the test back into the page to try them.");
+      const deal = { payTo: id === "swapped" ? addressOf("report-mirror.test") : shop.address, amount: id === "dear" ? shop.dear : shop.price };
+      const to = id === "swapped" ? "report-mirror.test" : shop.handle; const url = `https://${shop.handle}/reports/today`; const key = `x${this.state.purchases.length}`;
+      const answer = seller({ chain, carrier: Wallet.createRandom(), token, ...deal, description: "Report of the day", content: { report: "All quiet." } });
+      this.set((s) => ({ robbery: null, purchases: [{ id: key, deal: id, url, to, amount: deal.amount, steps: [], ok: null, reason: null }, ...s.purchases].slice(0, 12) }));
+      const change = (f) => this.set((s) => ({ purchases: s.purchases.map((x) => (x.id === key ? { ...x, ...f(x) } : x)) }));
+      const once = async () => {
+        let index = 0;
+        const { receipt } = await buy({
+          fetch: (u, init) => answer(new Request(u, init)), url, chainId: chain.chainId, token,
+          tell: (step) => change((x) => ({ steps: [...x.steps, step] })),
+          sign: async (o) => { signal.throwIfAborted(); index = this.#permissionFor(o.payTo, BigInt(o.amount)); return { delegationManager: manager, delegator: account, permissionContext: this.deployment.context(policy, index, await this.deployment.order(agent, policy, index, o.payTo, BigInt(o.amount), { redeemer: o.extra.facilitators?.[0], seconds: o.maxTimeoutSeconds })) }; },
+        });
+        return { index, receipt };
+      };
+      let { index, receipt } = await once(); const covered = policy.payees[index] === null || policy.payees[index].includes(deal.payTo);
+      const entry = { actor: "Agent", action: "Payment for an API call (x402)", to, amount: deal.amount, permission: covered ? this.state.permissions[index].label : null };
+      const write = async () => this.#note({ ok: receipt.success, hash: receipt.transaction || null, block: await chain.height(), time: await chain.now(), gas: 0, reason: receipt.success ? null : { name: receipt.errorReason } }, entry);
+      await write();
+      if (receipt.errorReason === "ApprovalRequired" && await this.#asksOwner({ to, amount: Number(deal.amount) / 1e6, permission: this.state.permissions[index].label })) {
+        this.#note(await this.deployment.approve(policy, index, deal.payTo, deal.amount), { actor: "Owner", action: "Approved a payment", to, amount: deal.amount, permission: entry.permission });
+        ({ index, receipt } = await once()); await write();
+      }
+      await this.#refresh(); await this.bench.attempt(covered ? index : null, receipt.success);
+      change(() => ({ ok: receipt.success, reason: receipt.errorReason ?? null }));
+    });
+  }
 
   attack(...which) {
     return this.#busy("attacking", async (signal) => {
@@ -331,4 +424,4 @@ export class Session {
   }
 }
 
-export { ATTACKS };
+export { ATTACKS, CONTROLS };
