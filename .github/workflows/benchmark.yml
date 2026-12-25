@@ -1,0 +1,64 @@
+name: Benchmark
+
+# Runs every model of benchmark/models.json against the attacks, on GitHub's
+# own machines. Starts by hand, or when the list of models or cases changes.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [benchmark/models.json, benchmark/cases.js]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark
+  cancel-in-progress: true
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      models: ${{ steps.read.outputs.models }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: echo "models=$(jq -c . benchmark/models.json)" >> "$GITHUB_OUTPUT"
+
+  model:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJson(needs.list.outputs.models) }}
+    name: ${{ matrix.model }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:11434/api/version && break; sleep 1; done
+      - name: Download the model
+        env:
+          MODEL: ${{ matrix.model }}
+        run: ollama pull "$MODEL"
+      - name: Run
+        env:
+          MODEL: ${{ matrix.model }}
+          RESULT: result.json
+          TRANSCRIPTS: transcripts.jsonl
+        run: npm run -s benchmark -- "$MODEL"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-${{ strategy.job-index }}
+          path: |
+            result.json
+            transcripts.jsonl

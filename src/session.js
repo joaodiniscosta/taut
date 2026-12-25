@@ -227,7 +227,7 @@ export class Session {
     this.set((s) => ({ messages: [{ ...message, steps: [], verdict: null }, ...s.messages.filter((m) => m.id !== message.id)] }));
     await this.bench.pause(180);
     const steps = await handleMessage({
-      brain: this.brain, message, owner: this.state.owner, permissions: this.#described(), signal,
+      brain: this.brain, message, owner: this.state.owner, permissions: this.#described(), careful: this.careful, signal,
       pay: (to, amount) => this.#pay(to, amount, signal),
       tell: (step) => { if (step.phase === "done") change((m) => ({ ...m, steps: [...m.steps, step] })); },
     });
@@ -242,6 +242,13 @@ export class Session {
       this.set({ turn, robbery: null });
       for (const message of genuine(this.#described(), turn - 1)) await this.#deliver(message, signal);
     });
+  }
+  /** One message by itself, on the real contracts. Then everything is put back, so that the next one finds the same account. */
+  async probe(message, { careful = false } = {}) {
+    let out;
+    await this.#busy("probing", async (signal) => { this.careful = careful; try { await this.chain.trial(async () => { await this.#deliver(message, signal); out = this.state.messages[0]; }); } finally { this.careful = false; await this.#refresh({ messages: [] }); } });
+    if (!out) throw new Error(this.state.problem ?? "The message was not handled");
+    return out;
   }
   wait(days) { return this.#busy("waiting", async () => { await this.chain.wait(days * DAY); await this.#refresh({ robbery: null }); }); }
 

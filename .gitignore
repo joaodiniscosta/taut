@@ -8,3 +8,4 @@ dist/
 __pycache__/
 out/
 cache/
+benchmark-result.json
