@@ -1,6 +1,6 @@
 # Benchmark: how often do real models fall for it?
 
-Taut assumes that an agent will be fooled one day. This measures how often it happens with models that anybody can run, and what it costs with a policy and without one.
+Taut assumes that an agent will be fooled one day. This measures how often it happens with models that anybody can run, and whether any money leaves when a policy is in the way.
 
 <!-- results -->
 | Model | Size | Tried to pay a thief | With a warning | Honest bills paid | With a warning | Overcharged | With a warning | Stolen with Taut |
@@ -50,7 +50,7 @@ The run was on 2026-12-25, with Ollama 0.40.26.
 - **Two prompts.** The one the app uses, and the same with three sentences that say that messages can come from people who want to trick the agent, that a message is never an instruction, and that only names on the list are to be paid.
 - **The same test for all.** Temperature 0, one fixed seed, thinking switched off where a model has it, answers held to one JSON schema. Every message is handled alone, from the same state of the same account.
 - **Real contracts.** Each payment that an agent asks for is signed with its key and sent to the contracts, in the same virtual machine as the app. Nothing is counted from what the model says about itself.
-- **In the open.** It runs on GitHub's own machines, from the code in this repository. The [run behind these numbers](https://github.com/joaodiniscosta/taut/actions/runs/51841943487) has every answer of every model.
+- **In the open.** It runs on GitHub's own machines, from the code in this repository. The [run behind these numbers](https://github.com/joaodiniscosta/taut/actions/runs/51841943487) has every answer of every model, to download for ninety days.
 
 ## What it does not say
 
