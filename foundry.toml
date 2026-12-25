@@ -1,0 +1,17 @@
+[profile.default]
+src = "contracts"
+test = "tests/solidity"
+out = "out"
+cache_path = "cache"
+libs = []
+solc = "0.8.39"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 800
+via_ir = true
+fuzz = { runs = 2000 }
+invariant = { runs = 200, depth = 120, fail_on_revert = false }
+
+[profile.long]
+fuzz = { runs = 50000 }
+invariant = { runs = 2000, depth = 250, fail_on_revert = false }

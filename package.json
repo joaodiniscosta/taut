@@ -1,0 +1,39 @@
+{
+  "name": "taut",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Spending limits for AI agents: sign a policy, see the most it could ever lose, and prove it by robbing it.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "compile": "node scripts/compile.js",
+    "chain": "node node_modules/@foundry-rs/anvil/bin.mjs",
+    "test": "vitest run",
+    "test:contracts": "node scripts/contracts-test.js",
+    "test:mutants": "node scripts/mutants.js"
+  },
+  "dependencies": {
+    "@ethereumjs/common": "^10.2.0",
+    "@ethereumjs/evm": "^10.2.0",
+    "@ethereumjs/util": "^10.2.0",
+    "@fontsource-variable/saira": "^5.3.1",
+    "@mlc-ai/web-llm": "^0.2.89",
+    "ethers": "^6.18.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@foundry-rs/anvil": "1.7.1",
+    "@foundry-rs/forge": "1.7.1",
+    "@vitejs/plugin-react": "^6.4.0",
+    "solc": "0.8.39",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "tmp": "0.2.7"
+  }
+}
