@@ -1,0 +1,36 @@
+name: Taut policy check
+description: Fails when a spending policy of an AI agent could cost more than you allow. It signs the policy on real contracts, attacks the agent and robs the account.
+author: João Costa
+branding:
+  icon: shield
+  color: green
+inputs:
+  policy:
+    description: Policy files to check. Paths or patterns, separated by spaces.
+    required: true
+  max-loss:
+    description: The most a policy may lose in the worst case, in euros. Empty means no limit.
+    default: ""
+  days:
+    description: Over how many days the worst case is counted.
+    default: "30"
+  allow-anyone:
+    description: Whether a permission may pay any address.
+    default: "false"
+  max-valid-days:
+    description: The longest a policy may be valid, in days. Empty means no limit.
+    default: ""
+  require-guardian:
+    description: Whether every policy needs a guardian who can stop it.
+    default: "false"
+  reports:
+    description: A folder for one HTML report for each policy. Empty means no reports.
+    default: ""
+outputs:
+  passed:
+    description: Whether every policy passed.
+  max-loss:
+    description: The highest worst case among the policies, in euros.
+runs:
+  using: node24
+  main: action/dist/index.mjs

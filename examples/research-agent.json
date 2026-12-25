@@ -1,0 +1,10 @@
+{
+  "taut": 1,
+  "name": "Research agent",
+  "account_holds": 200,
+  "valid_days": 30,
+  "permissions": [
+    { "name": "Data", "pays": ["meteo-feed.test", "harbour-maps.test"], "limit": 5, "every": "day", "max_per_payment": 1 },
+    { "name": "Computing", "pays": ["quiet-compute.test"], "limit": 40, "every": "week", "max_per_payment": 10, "approval_above": 25 }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "taut": 1,
+  "name": "Accounts payable",
+  "account_holds": 20000,
+  "valid_days": 90,
+  "permissions": [
+    { "name": "Rent", "pays": ["norte-estates.test"], "limit": 2400, "every": "month" },
+    { "name": "Hosting", "pays": ["alder-cloud.test"], "limit": 180, "every": "week" },
+    { "name": "Invoices", "pays": ["vale-print.test"], "limit": 1500, "every": "month", "approval_above": 900 }
+  ]
+}
