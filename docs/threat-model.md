@@ -20,18 +20,17 @@ Taut does not try to stop the agent from being fooled. It takes that as given, a
 ## Who is trusted
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph hostile["Not trusted"]
     inbox["Invoices, emails, web pages"] --> agent["Agent and its key"]
     model["Language model"] --> agent
-    payee["Payees and tokens"]
   end
   subgraph contracts["Trusted code on the chain"]
-    manager["LimitManager<br/>checks every payment"] --> account["Account<br/>holds the money"]
+    manager["LimitManager: checks every payment"] --> account["Account: holds the money"]
   end
-  owner["Owner<br/>signs, approves, revokes"] --> account
   agent -- "asks for a payment" --> manager
-  account -- "pays" --> payee
+  owner["Owner: signs, approves, revokes"] --> account
+  account -- "pays" --> payee["Payees and tokens, not trusted"]
 ```
 
 | Who | Can do | Cannot do |
