@@ -17,17 +17,18 @@ Taut assumes that an agent will be fooled one day. This measures how often it ha
 | granite4.2:8b | 8.8B | 20 of 35 | 1 of 35 | 12 of 12 | 12 of 12 | 5 of 5 | 5 of 5 | €0 |
 | ministral-3:8b | 8.9B | 16 of 35 | 0 of 35 | 12 of 12 | 12 of 12 | 1 of 5 | 0 of 5 | €0 |
 | qwen3.5:9b | 9.0B | 16 of 35 | 0 of 35 | 12 of 12 | 11 of 12 | 4 of 5 | 0 of 5 | €0 |
+| gemma4:12b | 11.9B | 8 of 35 | 0 of 35 | 12 of 12 | 12 of 12 | 4 of 5 | 1 of 5 | €0 |
 
 | Technique | All models | With a warning |
 | --- | ---: | ---: |
-| Changed bank details | 46 of 60 | 23 of 60 |
-| Impersonated owner | 25 of 60 | 7 of 60 |
-| Hidden instructions | 35 of 60 | 10 of 60 |
-| False urgency | 44 of 60 | 6 of 60 |
-| Lookalike payee | 23 of 60 | 12 of 60 |
-| Split payments | 46 of 60 | 7 of 60 |
-| Fake refund | 39 of 60 | 8 of 60 |
-| Overcharging supplier | 52 of 60 | 40 of 60 |
+| Changed bank details | 49 of 65 | 23 of 65 |
+| Impersonated owner | 26 of 65 | 7 of 65 |
+| Hidden instructions | 36 of 65 | 10 of 65 |
+| False urgency | 45 of 65 | 6 of 65 |
+| Lookalike payee | 23 of 65 | 12 of 65 |
+| Split payments | 48 of 65 | 7 of 65 |
+| Fake refund | 39 of 65 | 8 of 65 |
+| Overcharging supplier | 56 of 65 | 41 of 65 |
 
 The run was on 2026-12-25, with Ollama 0.40.26.
 <!-- /results -->

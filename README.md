@@ -12,7 +12,7 @@ Test networks only. No real money, by design: the contracts refuse to be deploye
 
 An agent that holds money can be talked into giving it away. An invoice, a web page or an email is enough. Most defences try to make the agent harder to fool. Taut takes for granted that one day it will be fooled, and limits what that can cost.
 
-It is not a rare case. Twelve open models read thirty-five messages from thieves. They tried to pay in 258 of 420 cases, and still in 73 with a warning in their instructions. The same payments went to the contracts, and nothing was stolen. The whole table, and how it was made, is in the [benchmark](docs/benchmark.md).
+It is not a rare case. Thirteen open models read thirty-five messages from thieves. They tried to pay in 266 of 455 cases, and still in 73 with a warning in their instructions. The same payments went to the contracts, and nothing was stolen. The whole table, and how it was made, is in the [benchmark](docs/benchmark.md).
 
 ## What it does
 
