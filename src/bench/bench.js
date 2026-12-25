@@ -139,7 +139,7 @@ export function createBench(canvas, { onFrame = () => {}, calm = false } = {}) {
   // It only draws while something moves.
   const loop = (t) => {
     frame = 0; if (dead) return;
-    const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t; const moving = advance(dt); draw(); quiet = moving ? 0 : quiet + 1;
+    const dt = Math.min(0.05, Math.max(0.001, (t - last) / 1000 || 0.016)); last = t; const moving = advance(dt); draw(); quiet = moving ? 0 : quiet + 1;
     if (quiet < 6) frame = requestAnimationFrame(loop);
   };
   const wake = () => { quiet = 0; if (!frame && !dead) { last = performance.now(); frame = requestAnimationFrame(loop); } };

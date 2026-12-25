@@ -91,7 +91,7 @@ A payee that calls back into the manager, a fake account that says yes to everyt
 | Invariants | An agent, an owner, strangers and the clock do anything in any order, and six invariants have to hold after every step | 2,000 sequences of 250 actions |
 | Mutation | One mistake at a time is put into the contracts, to see whether the Solidity tests notice | 56 of 56 noticed |
 | Static analysis | Slither 0.11.6, 102 detectors | 18 results, none exploitable |
-| App | Contracts on two virtual machines, the calculation, the agents and whole sessions | 91 tests |
+| App | Contracts on two virtual machines, the calculation, the agents and whole sessions | 92 tests |
 
 The first round of mutation testing noticed 43 of the 56 mistakes. One of those that got through removed the check of the function being called, which would have let the agent ask for an `approve`. The contract was right and the tests were not, so the missing ones were written.
 

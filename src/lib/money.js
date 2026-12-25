@@ -1,4 +1,6 @@
 export const toMoney = (n) => BigInt(Math.round(Number(n) * 1e6));
+/** A number on its way to another one, never outside the two: a frame can carry a time from before the start. */
+export const onTheWay = (from, to, k) => { const t = Math.min(1, Math.max(0, k)); return t === 1 ? to : Math.round(from + (to - from) * (1 - (1 - t) ** 3)); };
 export const fromMoney = (v) => Number(v) / 1e6;
 /** €1,250 or €12.50: cents only when there are any. */
 export const euro = (v) => {

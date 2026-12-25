@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { dayOf, euro, fromMoney } from "../lib/money";
+import { dayOf, euro, fromMoney, onTheWay } from "../lib/money";
 
 /** Counts from one number to the next, so that a change is seen. */
 function Counting({ value }) {
@@ -8,7 +8,7 @@ function Counting({ value }) {
     const start = from.current; if (start === value) return undefined;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { from.current = value; setShown(value); return undefined; }
     let frame; const t0 = performance.now();
-    const step = (t) => { const k = Math.min(1, (t - t0) / 360); const v = k === 1 ? value : Math.round(start + (value - start) * (1 - (1 - k) ** 3)); from.current = v; setShown(v); if (k < 1) frame = requestAnimationFrame(step); };
+    const step = (t) => { const k = (t - t0) / 360; const v = onTheWay(start, value, k); from.current = v; setShown(v); if (k < 1) frame = requestAnimationFrame(step); };
     frame = requestAnimationFrame(step); return () => cancelAnimationFrame(frame);
   }, [value]);
   return euro(shown);
