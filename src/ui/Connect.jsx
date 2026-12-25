@@ -36,7 +36,7 @@ export function Connect({ session, state, onClose }) {
         {away && <div className="actions"><button type="button" className="button second" onClick={() => save(agent, session.agentFile(), "application/json")}>Save the agent file</button></div>}
         <Copy label="Settings for an MCP client" text={config} />
         <h3>Every change to a policy, checked</h3><p>This GitHub Action signs the policy on real contracts, attacks the agent and robs the account. It fails when the worst case is above what you allow.</p>
-        <Copy label="A step for a GitHub workflow" text={`- uses: actions/checkout@v4\n- uses: joaodiniscosta/taut@v1\n  with:\n    policy: policies/*.json\n    max-loss: ${Math.max(1, Math.ceil(fromMoney(session.worstOfDraft())))}`} />
+        <Copy label="A step for a GitHub workflow" text={`- uses: actions/checkout@v4\n- uses: joaodiniscosta/taut@main\n  with:\n    policy: policies/*.json\n    max-loss: ${Math.max(1, Math.ceil(fromMoney(session.worstOfDraft())))}`} />
         {guard && <><h3>For the guardian</h3><p>With this link the guardian can stop the policy at any time, with a signature and without ether. It holds nothing secret.</p><Copy short label="Link for the guardian" text={linkOf(session.stopRequest())} /></>}
         <p className="small">More in <a href={REPO} target="_blank" rel="noreferrer">the repository</a>.</p>
       </div>

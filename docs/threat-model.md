@@ -136,7 +136,7 @@ By [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-mode
 | A change makes a policy costlier, and nobody notices | T | The Action signs it on real contracts, robs the account and fails above the limit | A policy outside the pattern of files, or a change to the workflow itself. Protect both with a review |
 | The file says one thing to people and another to the program | T | Keys that nobody knows, keys that are there twice, hidden characters and wrong checksums are refused | A payee that is simply the wrong one |
 | A name in the file gives orders to GitHub, or writes markdown of its own | E | Names are one line, commands are switched off while text of the file is printed, and markdown is escaped | Nothing known |
-| `taut@v1` or the package changes under you | T | | Pin the Action to a commit, and build the command from source if you need to |
+| The Action or the package changes under you | T | The Action runs the bundle that is in the repository, and every deployment checks that it is the one its source makes | Pin the Action to a commit, and build the command from source if you need to |
 
 ## What it does not do
 

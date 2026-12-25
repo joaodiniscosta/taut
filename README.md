@@ -54,14 +54,14 @@ With a policy file it is a sandbox: the real contracts in a chain of its own, on
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: joaodiniscosta/taut@v1
+- uses: joaodiniscosta/taut@main
   with:
     policy: policies/*.json
     max-loss: 5000
     require-guardian: true
 ```
 
-[`action.yml`](action.yml) has the other rules: the days to count, permissions that pay anyone, how long a policy may last, and a folder for the reports.
+[`action.yml`](action.yml) has the other rules: the days to count, permissions that pay anyone, how long a policy may last, and a folder for the reports. In a repository that matters, put the hash of a commit in the place of `main`, so that nothing changes under you.
 
 **On the command line.** The same check, with the same exit code:
 
