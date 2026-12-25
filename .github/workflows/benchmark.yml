@@ -44,11 +44,12 @@ jobs:
       - name: Start Ollama
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:11434/api/version && break; sleep 1; done
+          up() { for i in $(seq 1 "$1"); do curl -sf http://127.0.0.1:11434/api/version && return 0; sleep 1; done; return 1; }
+          up 20 || { nohup ollama serve > ollama.log 2>&1 & up 60; }
       - name: Download the model
         env:
           MODEL: ${{ matrix.model }}
-        run: ollama pull "$MODEL"
+        run: ollama pull "$MODEL" || { sleep 20; ollama pull "$MODEL"; }
       - name: Run
         env:
           MODEL: ${{ matrix.model }}
