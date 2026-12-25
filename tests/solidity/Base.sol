@@ -16,6 +16,7 @@ interface Vm {
     function etch(address who, bytes calldata code) external;
     function store(address who, bytes32 slot, bytes32 value) external;
     function chainId(uint256 id) external;
+    function getChainId() external view returns (uint256);
     function assume(bool ok) external pure;
     function expectRevert() external;
     function expectRevert(bytes4 reason) external;
@@ -26,12 +27,16 @@ abstract contract Base {
     Vm internal constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     uint256 internal constant OWNER_KEY = 0xA11CE;
     uint256 internal constant DAY = 1 days;
+    address internal constant ANYONE = address(0); // only here: in the contract it is a field of its own
 
     LimitManager internal manager;
     TestToken internal token;
     Account internal account;
     address internal owner = vm.addr(OWNER_KEY);
-    address internal agent = address(0xA6E47);
+    uint256 internal constant AGENT_KEY = 0xA6E47;
+    uint256 internal constant GUARDIAN_KEY = 0x6A4D;
+    address internal agent = vm.addr(AGENT_KEY);
+    address internal guardian = vm.addr(GUARDIAN_KEY);
     address internal supplier = address(0x5011);
     address internal thief = address(0xBAD);
 
@@ -47,8 +52,12 @@ abstract contract Base {
     /// The optimizer takes block.timestamp for a constant within a call, which vm.warp breaks.
     function clock() internal view returns (uint256) { return vm.getBlockTimestamp(); }
 
-    function leafOf(address payee) internal pure returns (bytes32) {
-        return keccak256(bytes.concat(keccak256(abi.encode(payee))));
+    /// The hash of a list of payees, as in EIP-712.
+    function hashOf(address[] memory list) internal pure returns (bytes32) { return keccak256(abi.encodePacked(list)); }
+
+    function only(address who) internal pure returns (address[] memory list) {
+        list = new address[](1);
+        list[0] = who;
     }
 
     function sign(uint256 key, bytes32 digest) internal pure returns (bytes memory) {
@@ -63,11 +72,11 @@ abstract contract Base {
 
 /// Builds and redeems grants the way an agent would.
 abstract contract Agent is Base {
-    function permission(bytes32 payees, uint128 limit, uint40 period) internal view returns (LimitManager.Permission memory) {
-        return LimitManager.Permission(address(token), payees, limit, limit, limit, period, uint40(clock()), type(uint40).max);
+    function permission(address payee, uint128 limit, uint40 period) internal view returns (LimitManager.Permission memory) {
+        return LimitManager.Permission(address(token), payee == ANYONE ? keccak256("") : hashOf(only(payee)), payee == ANYONE, limit, limit, limit, period, uint40(clock()), type(uint40).max);
     }
 
-    function grantOf(LimitManager.Permission memory p) internal view returns (LimitManager.Grant memory g) {
+    function grantOf(LimitManager.Permission memory p) internal view returns (LimitManager.Policy memory g) {
         g.account = address(account);
         g.agent = agent;
         g.permissions = new LimitManager.Permission[](1);
@@ -75,17 +84,42 @@ abstract contract Agent is Base {
         g.salt = 1;
     }
 
-    function redeem(address who, LimitManager.Grant memory g, bytes memory signature, uint256 index, bytes32[] memory proof, bytes memory execution) internal {
+    /// The list that goes with a permission of these tests: the supplier, unless it pays anyone.
+    function listOf(LimitManager.Policy memory g, uint256 index) internal view returns (address[] memory) {
+        return index >= g.permissions.length || g.permissions[index].anyone ? new address[](0) : only(supplier);
+    }
+
+    function redeem(address who, LimitManager.Policy memory g, bytes memory signature, uint256 index, address[] memory payees, bytes memory execution) internal {
+        redeem(who, g, signature, index, payees, execution, "");
+    }
+
+    function redeem(address who, LimitManager.Policy memory g, bytes memory signature, uint256 index, address[] memory payees, bytes memory execution, bytes memory order) internal {
         bytes[] memory contexts = new bytes[](1);
-        contexts[0] = abi.encode(g, signature, index, proof);
+        contexts[0] = abi.encode(g, signature, index, payees, order);
         bytes[] memory executions = new bytes[](1);
         executions[0] = execution;
         vm.prank(who);
         manager.redeemDelegations(contexts, new bytes32[](1), executions);
     }
 
-    function pay(LimitManager.Grant memory g, address to, uint256 amount) internal {
-        redeem(agent, g, sign(OWNER_KEY, manager.digestOf(g)), 0, new bytes32[](0), payToken(to, amount));
+    function pay(LimitManager.Policy memory g, address to, uint256 amount) internal {
+        redeem(agent, g, sign(OWNER_KEY, manager.digestOf(g)), 0, listOf(g, 0), payToken(to, amount));
+    }
+
+    bytes32 internal constant EIP712 = keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
+
+    /// Written again here, so that a mistake in the contract is not repeated by its test.
+    function typed(bytes32 message) internal view returns (bytes32) {
+        return keccak256(abi.encodePacked(hex"1901", keccak256(abi.encode(EIP712, keccak256("Taut"), keccak256("1"), vm.getChainId(), address(manager))), message));
+    }
+
+    function orderOf(uint256 key, bytes32 digest, uint256 index, address payee, uint256 amount, address redeemer, uint256 until, uint256 nonce) internal view returns (bytes memory) {
+        bytes32 id = typed(keccak256(abi.encode(keccak256("Order(bytes32 policy,uint256 permission,address payee,uint256 amount,address redeemer,uint256 until,uint256 nonce)"), digest, index, payee, amount, redeemer, until, nonce)));
+        return abi.encode(redeemer, until, nonce, sign(key, id));
+    }
+
+    function stopOf(uint256 key, bytes32 digest) internal view returns (bytes memory) {
+        return sign(key, typed(keccak256(abi.encode(keccak256("Stop(bytes32 policy)"), digest))));
     }
 
     function asOwner(bytes memory data) internal {

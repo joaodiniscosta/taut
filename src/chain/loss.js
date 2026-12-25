@@ -2,10 +2,8 @@
 // agent does everything it can to rob the account and the owner does nothing.
 // It assumes nothing about the agent, the model behind it or what it has read.
 
-import { ANYONE } from "./grant";
-
 const min = (a, b) => (a < b ? a : b);
-export const paysAnyone = (p) => p.payees === ANYONE;
+export const paysAnyone = (p) => p.anyone;
 export const windowAt = (p, time) => (p.period ? Math.floor((time - p.start) / p.period) + 1 : 1);
 
 /** The most one permission can still let out from `now` until `until` (not included). */

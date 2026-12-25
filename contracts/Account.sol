@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
+import {Signatures} from "./Signatures.sol";
+
 /// @title The account the money stays in
 /// @notice It obeys its owner, and the limit manager. The agent never holds the
 /// money or the key to it. The same code works for an ordinary address that
@@ -44,10 +46,8 @@ contract Account {
     /// @notice ERC-1271: a signature is the account's if it is its owner's. Only the limit manager
     /// may ask, so what the owner signs for one account is never good for anything else.
     function isValidSignature(bytes32 digest, bytes calldata signature) external view returns (bytes4) {
-        if (msg.sender != MANAGER || signature.length != 65) return 0xffffffff;
-        bytes32 s = bytes32(signature[32:64]);
-        if (uint256(s) > 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0) return 0xffffffff;
-        address signer = ecrecover(digest, uint8(signature[64]), bytes32(signature[:32]), s);
+        if (msg.sender != MANAGER) return 0xffffffff;
+        address signer = Signatures.signerOf(digest, signature);
         return signer != address(0) && signer == owner() ? this.isValidSignature.selector : bytes4(0xffffffff);
     }
 

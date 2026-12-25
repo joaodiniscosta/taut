@@ -9,6 +9,6 @@ const out = JSON.parse(solc.compile(JSON.stringify({ language: "Solidity", sourc
 const problems = (out.errors || []).filter((e) => e.severity === "error" || e.type === "Warning");
 if (problems.length) { console.error(problems.map((e) => e.formattedMessage).join("\n")); if (problems.some((e) => e.severity === "error")) process.exit(1); }
 const built = {};
-for (const file of Object.values(out.contracts)) for (const [name, c] of Object.entries(file)) if (c.evm.bytecode.object) built[name] = { abi: c.abi, bytecode: `0x${c.evm.bytecode.object}` };
+for (const file of Object.values(out.contracts)) for (const [name, c] of Object.entries(file)) if (c.evm.bytecode.object && c.abi.length) built[name] = { abi: c.abi, bytecode: `0x${c.evm.bytecode.object}` };
 writeFileSync(new URL("../src/chain/contracts.json", import.meta.url), `${JSON.stringify(built)}\n`);
 console.log(Object.entries(built).map(([n, c]) => `${n}: ${(c.bytecode.length - 2) / 2} bytes`).join("\n"));

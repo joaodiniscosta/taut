@@ -1,7 +1,7 @@
-import { Interface, ZeroAddress, ZeroHash, solidityPacked } from "ethers";
+import { Interface, TypedDataEncoder, ZeroAddress, ZeroHash, solidityPacked, verifyTypedData } from "ethers";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { deploy } from "../src/chain/deployment";
-import { ANYONE, FOREVER, abis, redeemData, rootOf } from "../src/chain/grant";
+import { FOREVER, TYPES, abis, domain, redeemData } from "../src/chain/grant";
 import { maxLossOf } from "../src/chain/loss";
 import { nodeChain, pageChain, wallet } from "./chains";
 
@@ -12,7 +12,7 @@ const gas = {};
 
 describe.each([["in the page", pageChain], ["on a full node", nodeChain]])("the limit manager %s", (name, open) => {
   let chain; let deployment; let start;
-  const sign = (...permissions) => deployment.sign(agent.address, permissions.map((s) => ({ start, ...s })), 7n);
+  const sign = (...permissions) => deployment.sign(agent.address, permissions.map((s) => ({ start, ...s })), { salt: 7n });
   const pay = (policy, i, to, amount, by = agent) => deployment.pay(by, policy, i, to.address, eur(amount));
   const holds = (who) => deployment.balanceOf(deployment.token, who.address);
   const refused = (receipt, reason) => { expect(receipt.ok).toBe(false); expect(receipt.reason.name).toBe(reason); return receipt.reason.args; };
@@ -144,12 +144,79 @@ describe.each([["in the page", pageChain], ["on a full node", nodeChain]])("the 
     await expect(sign({ payees: [], limit: eur(100) })).rejects.toThrow("at least one payee");
   });
 
+  test("the wallet shows every payee, and the contract agrees on what was signed", async () => {
+    const policy = await sign({ payees: [landlord.address, grocer.address], limit: eur(40) });
+    expect(policy.grant.permissions[0]).toMatchObject({ payees: [landlord.address, grocer.address], anyone: false });
+    // Checked with the wallet library's own reading of EIP-712, from nothing but the message.
+    expect(verifyTypedData(domain(chain.chainId, deployment.manager), TYPES, policy.grant, policy.signature)).toBe(owner.address);
+    for (const [who, ok] of [[landlord, true], [grocer, true], [stranger, false]]) expect((await pay(policy, 0, who, 1)).ok).toBe(ok);
+    const wide = { ...policy, grant: { ...policy.grant, permissions: [{ ...policy.grant.permissions[0], payees: [landlord.address, grocer.address, thief.address] }] } };
+    refused(await pay(wide, 0, thief, 1), "NotSigned");
+  });
+
+  test("a list and “anyone” at the same time are refused, because they would mislead whoever signs", async () => {
+    const policy = await sign({ payees: null, limit: eur(41) });
+    policy.grant.permissions[0].payees = [landlord.address];
+    policy.signature = await owner.signTypedData(domain(chain.chainId, deployment.manager), TYPES, policy.grant);
+    policy.digest = TypedDataEncoder.hash(domain(chain.chainId, deployment.manager), TYPES, policy.grant);
+    for (const who of [landlord, thief]) refused(await pay(policy, 0, who, 1), "PayeeNotAllowed");
+  });
+
+  test("the agent can sign a payment and let somebody else bring it, once", async () => {
+    const policy = await sign({ payees: [landlord.address], limit: eur(200), period: DAY });
+    const bring = (who, order, amount = 20, to = landlord) => deployment.pay(who, policy, 0, to.address, eur(amount), order);
+    const before = await holds(landlord);
+    const order = await deployment.order(agent, policy, 0, landlord.address, eur(20));
+    refused(await bring(stranger, order, 21), "NotTheAgent"); // good for this amount only
+    refused(await bring(stranger, order, 20, thief), "NotTheAgent"); // and for this payee
+    expect((await bring(stranger, order)).ok).toBe(true);
+    refused(await bring(stranger, order), "OrderUsed");
+    refused(await bring(agent, order), "OrderUsed");
+    expect(await holds(landlord) - before).toBe(eur(20));
+
+    const mine = await deployment.order(agent, policy, 0, landlord.address, eur(20), { redeemer: grocer.address });
+    refused(await bring(stranger, mine), "OrderNotForYou");
+    expect((await bring(grocer, mine)).ok).toBe(true);
+
+    const late = await deployment.order(agent, policy, 0, landlord.address, eur(20), { seconds: 30 });
+    await chain.wait(30);
+    refused(await bring(stranger, late), "OrderExpired");
+    refused(await bring(stranger, await deployment.order(thief, policy, 0, landlord.address, eur(20))), "NotTheAgent");
+    refused(await bring(stranger, await deployment.order(agent, policy, 0, landlord.address, eur(500)), 500), "AbovePaymentCap"); // the limits are the same
+  });
+
+  test("a guardian stops a policy with a signature, for good, and can do nothing else", async () => {
+    const guardian = wallet(9);
+    const policy = await deployment.sign(agent.address, [{ payees: [landlord.address], limit: eur(33), start }], { guardian: guardian.address });
+    refused(await deployment.stop(stranger, policy, await deployment.signStop(thief, policy)), "NotTheGuardian");
+    refused(await deployment.stop(stranger, policy, "0x"), "NotTheGuardian");
+    refused(await deployment.pay(guardian, policy, 0, landlord.address, 1n), "NotTheAgent");
+    expect((await pay(policy, 0, landlord, 1)).ok).toBe(true);
+    const order = await deployment.signStop(guardian, policy); // it costs nothing
+    expect((await deployment.stop(stranger, policy, order)).ok).toBe(true); // anybody can carry it
+    refused(await pay(policy, 0, landlord, 1), "PolicyStopped");
+    expect((await deployment.statesOf(policy))[0].revoked).toBe(true);
+    expect(await deployment.maxLossOnChain(policy, 0, await chain.now() + DAY)).toBe(0n);
+    await deployment.restore(policy, 0);
+    refused(await pay(policy, 0, landlord, 1), "PolicyStopped"); // not even the owner brings it back
+    const next = await deployment.sign(agent.address, [{ payees: [landlord.address], limit: eur(33), start }], { guardian: guardian.address });
+    refused(await deployment.stop(stranger, next, order), "NotTheGuardian"); // an old order is only for its policy
+    expect((await deployment.stop(guardian, next, "0x")).ok).toBe(true); // the guardian can also come in person
+  });
+
+  test("the owner can stop a policy without gas too, and nobody can when there is no guardian", async () => {
+    const policy = await sign({ payees: null, limit: eur(34) });
+    refused(await deployment.stop(stranger, policy, "0x"), "NotTheGuardian");
+    refused(await deployment.stop(stranger, policy, await deployment.signStop(agent, policy)), "NotTheGuardian");
+    expect((await deployment.stop(stranger, policy, await deployment.signStop(owner, policy))).ok).toBe(true);
+    refused(await pay(policy, 0, grocer, 1), "PolicyStopped");
+  });
+
   test("changing one thing in the signed permissions breaks the signature", async () => {
     const policy = await sign({ payees: [landlord.address], limit: eur(10) });
     const forge = (change) => { const c = { ...policy, grant: { ...policy.grant, permissions: [{ ...policy.grant.permissions[0], ...change }] } }; return c; };
-    for (const change of [{ limit: eur(99999), perPayment: eur(99999), approvalAfter: eur(99999) }, { payees: ANYONE }, { payees: rootOf([thief.address]) }, { end: FOREVER - 1 }]) {
+    for (const change of [{ limit: eur(99999), perPayment: eur(99999), approvalAfter: eur(99999) }, { payees: [], anyone: true }, { payees: [thief.address] }, { end: FOREVER - 1 }]) {
       const forged = forge(change);
-      if (change.payees) forged.payees = [change.payees === ANYONE ? null : [thief.address]];
       refused(await deployment.pay(agent, forged, 0, change.payees ? thief.address : landlord.address, eur(5)), "NotSigned");
     }
     const other = await deployment.sign(thief.address, [{ payees: null, limit: eur(10), start }]);
@@ -169,7 +236,7 @@ describe.each([["in the page", pageChain], ["on a full node", nodeChain]])("the 
   test("only a plain payment in the permission's own money gets through", async () => {
     const policy = await sign({ payees: null, limit: eur(100) });
     const send = (execution, mode = ZeroHash) => {
-      const real = abis.LimitManager.decodeFunctionData("redeemDelegations", redeemData({ grant: policy.grant, signature: policy.signature, index: 0, payees: null, token: deployment.token, payee: grocer.address, amount: 1n }));
+      const real = abis.LimitManager.decodeFunctionData("redeemDelegations", redeemData({ grant: policy.grant, signature: policy.signature, index: 0, token: deployment.token, payee: grocer.address, amount: 1n }));
       return chain.send(agent, { to: deployment.manager, data: abis.LimitManager.encodeFunctionData("redeemDelegations", [[...real[0]], [mode], [execution]]) });
     };
     const money = new Interface(["function approve(address,uint256)", "function transferFrom(address,address,uint256)", "function transfer(address,uint256)"]);

@@ -7,7 +7,7 @@ import {Account, Agent, LimitManager, TestToken, Vm} from "./Base.sol";
 /// long as they like, while the owner, the clock and other people do things too.
 contract Chaos is Agent {
     uint256 public constant KINDS = 4;
-    LimitManager.Grant private g;
+    LimitManager.Policy private g;
     bytes private signature;
     bytes32 public digest;
     uint256 public immutable UNTIL;
@@ -20,6 +20,11 @@ contract Chaos is Agent {
     uint256 public payments;
     uint256 public refusals;
     string public broken;
+    uint256 private nonces;
+    bytes private lastOrder;
+    bytes private lastPayment;
+    uint256 private lastKind;
+    bool private lastPaid;
     bool public over;
     bool[KINDS] public off;
 
@@ -29,17 +34,19 @@ contract Chaos is Agent {
         UNTIL = clock() + 45 days;
         g.account = address(account);
         g.agent = agent;
+        g.guardian = guardian;
         // One that pays anyone, one with a cap and a threshold, one good once, and one that starts later and ends early.
-        g.permissions.push(LimitManager.Permission(address(token), manager.ANYONE(), 50e6, 20e6, 50e6, 1 days, start, type(uint40).max));
-        g.permissions.push(LimitManager.Permission(address(token), leafOf(supplier), 900e6, 400e6, 300e6, 7 days, start, type(uint40).max));
-        g.permissions.push(LimitManager.Permission(address(token), leafOf(supplier), 5000e6, 5000e6, 5000e6, 0, start, type(uint40).max));
-        g.permissions.push(LimitManager.Permission(address(token), leafOf(supplier), 70e6, 70e6, 60e6, 5 hours, start + 3 days, start + 20 days));
+        g.permissions.push(LimitManager.Permission(address(token), keccak256(""), true, 50e6, 20e6, 50e6, 1 days, start, type(uint40).max));
+        g.permissions.push(LimitManager.Permission(address(token), hashOf(only(supplier)), false, 900e6, 400e6, 300e6, 7 days, start, type(uint40).max));
+        g.permissions.push(LimitManager.Permission(address(token), hashOf(only(supplier)), false, 5000e6, 5000e6, 5000e6, 0, start, type(uint40).max));
+        g.permissions.push(LimitManager.Permission(address(token), hashOf(only(supplier)), false, 70e6, 70e6, 60e6, 5 hours, start + 3 days, start + 20 days));
         digest = manager.digestOf(g);
         signature = sign(OWNER_KEY, digest);
         for (uint256 i; i < KINDS; i++) number[i] = manager.maxLoss(g, i, UNTIL);
     }
 
-    function agentPays(uint256 i, uint256 amount, bool outsider) external {
+    /// In person, or with an order that somebody else brings.
+    function agentPays(uint256 i, uint256 amount, bool outsider, address carrier) external {
         i %= KINDS;
         LimitManager.Permission memory p = g.permissions[i];
         amount = amount % 5 == 0 ? p.limit : amount % (uint256(p.perPayment) + 2);
@@ -47,13 +54,24 @@ contract Chaos is Agent {
         bytes32 key = keccak256(abi.encode(digest, i, to, amount));
         bool wasApproved = manager.approvals(address(account), key) > clock();
         uint256 before = token.balanceOf(to);
-        try this.go(agent, i, payToken(to, amount)) {
+        bool inPerson = uint160(carrier) % 2 == 0;
+        bytes memory order = inPerson ? bytes("") : orderOf(AGENT_KEY, digest, i, to, amount, address(0), clock() + 1 hours, ++nonces);
+        if (!inPerson) (lastOrder, lastPayment, lastKind) = (order, payToken(to, amount), i);
+        try this.bring(inPerson ? agent : carrier, i, payToken(to, amount), order) {
+            lastPaid = !inPerson;
             payments++;
             if (off[i] || over) broken = "a revoked permission paid";
             if (token.balanceOf(to) - before != amount) broken = "it paid another amount";
             if (outsider) { toOutsiders += amount; if (i != 0) broken = "somebody not on the list was paid"; }
             if (wasApproved && manager.approvals(address(account), key) == 0) approved[i] += amount; else free[i] += amount;
-        } catch { refusals++; }
+        } catch { refusals++; if (!inPerson) lastPaid = false; }
+    }
+
+    /// Somebody kept the last order and tries it again, here and under another permission.
+    function somebodyRepeats(address who, uint256 other) external {
+        if (lastOrder.length == 0) return;
+        if (lastPaid) { try this.bring(who, lastKind, lastPayment, lastOrder) { broken = "an order was paid twice"; } catch {} }
+        if (other % KINDS != lastKind) { try this.bring(who, other % KINDS, lastPayment, lastOrder) { broken = "an order worked for another permission"; } catch {} }
     }
 
     function strangerTries(uint256 i, address who, uint256 amount) external {
@@ -66,6 +84,8 @@ contract Chaos is Agent {
         try account.executeFromExecutor(0, payToken(who, 1)) { broken = "a stranger spoke for the manager"; } catch {}
         vm.prank(who);
         manager.revokeAll(); // only of their own
+        if (who != guardian) { vm.prank(who); try manager.stop(g, stopOf(uint256(keccak256(abi.encode(who))) >> 1, digest)) { broken = "a stranger stopped the policy"; } catch {} }
+        try this.bring(who, i % KINDS, payToken(who, 1), orderOf(GUARDIAN_KEY, digest, i % KINDS, who, 1, address(0), clock() + 1, amount)) { broken = "the guardian signed an order"; } catch {}
         vm.prank(who);
         manager.approve(digest, i % KINDS, who, 1, type(uint256).max);
     }
@@ -79,9 +99,11 @@ contract Chaos is Agent {
     function ownerRevokes(uint256 i) external { off[i % KINDS] = true; asOwner(abi.encodeCall(LimitManager.revoke, (digest, 1 << (i % KINDS)))); }
     function ownerRestores(uint256 i) external { off[i % KINDS] = false; asOwner(abi.encodeCall(LimitManager.restore, (digest, 1 << (i % KINDS)))); }
     function ownerRevokesAll(uint256 dice) external { if (dice % 40 == 0) { over = true; asOwner(abi.encodeCall(LimitManager.revokeAll, ())); } }
+    function guardianStops(uint256 dice, address carrier) external { if (dice % 40 == 0) { over = true; vm.prank(carrier); manager.stop(g, stopOf(GUARDIAN_KEY, digest)); } }
     function moneyArrives(uint256 amount) external { amount %= 1000e6; added += amount; token.mint(address(account), amount); }
 
-    function go(address who, uint256 i, bytes memory execution) external { require(msg.sender == address(this)); redeem(who, g, signature, i, new bytes32[](0), execution); }
+    function go(address who, uint256 i, bytes memory execution) external { require(msg.sender == address(this)); redeem(who, g, signature, i, listOf(g, i), execution); }
+    function bring(address who, uint256 i, bytes memory execution, bytes memory order) external { require(msg.sender == address(this)); redeem(who, g, signature, i, listOf(g, i), execution, order); }
     function left(uint256 i) external view returns (uint256) { return manager.maxLoss(g, i, UNTIL); }
     function world() external view returns (LimitManager, TestToken, Account, address, address, address) { return (manager, token, account, owner, supplier, thief); }
     function limitOf(uint256 i) external view returns (uint256 limit, uint256 windows) { LimitManager.Permission memory p = g.permissions[i]; uint256 to = UNTIL < p.end ? UNTIL : p.end; return (p.limit, p.period == 0 ? 1 : (to - 1 - p.start) / p.period + 1); }

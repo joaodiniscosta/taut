@@ -1,62 +1,60 @@
-// A grant: one account, one agent, and what the agent is allowed to pay.
-import { AbiCoder, Interface, TypedDataEncoder, ZeroAddress, ZeroHash, concat, getAddress, hexlify, keccak256, randomBytes, solidityPacked } from "ethers";
+// A policy: one account, one agent, and what the agent is allowed to pay.
+import { AbiCoder, Interface, TypedDataEncoder, ZeroAddress, ZeroHash, concat, getAddress, hexlify, keccak256, randomBytes, solidityPacked, zeroPadValue } from "ethers";
 import contracts from "./contracts.json";
 
 export const abis = Object.fromEntries(Object.entries(contracts).map(([n, c]) => [n, new Interface(c.abi)]));
 export const bytecode = Object.fromEntries(Object.entries(contracts).map(([n, c]) => [n, c.bytecode]));
 const coder = AbiCoder.defaultAbiCoder();
 
+// What the owner's wallet shows. Every payee is in it, by address: nothing has to be taken on trust.
 export const TYPES = {
-  Grant: [{ name: "account", type: "address" }, { name: "agent", type: "address" }, { name: "permissions", type: "Permission[]" }, { name: "epoch", type: "uint256" }, { name: "salt", type: "uint256" }],
+  Policy: [{ name: "account", type: "address" }, { name: "agent", type: "address" }, { name: "guardian", type: "address" }, { name: "permissions", type: "Permission[]" }, { name: "epoch", type: "uint256" }, { name: "salt", type: "uint256" }],
   Permission: [
-    { name: "token", type: "address" }, { name: "payees", type: "bytes32" }, { name: "limit", type: "uint128" }, { name: "perPayment", type: "uint128" },
+    { name: "token", type: "address" }, { name: "payees", type: "address[]" }, { name: "anyone", type: "bool" }, { name: "limit", type: "uint128" }, { name: "perPayment", type: "uint128" },
     { name: "approvalAfter", type: "uint128" }, { name: "period", type: "uint40" }, { name: "start", type: "uint40" }, { name: "end", type: "uint40" },
   ],
 };
-const PERMISSION = `tuple(${TYPES.Permission.map((f) => `${f.type} ${f.name}`).join(",")})`;
-const GRANT = `tuple(address account,address agent,${PERMISSION}[] permissions,uint256 epoch,uint256 salt)`;
-export const FOREVER = 2 ** 40 - 1;
-export const ANYONE = `0x${"f".repeat(64)}`; // a list of payees that is not a list
+/** One payment, signed by the agent, that somebody else can bring to the chain. */
+export const ORDER = { Order: [{ name: "policy", type: "bytes32" }, { name: "permission", type: "uint256" }, { name: "payee", type: "address" }, { name: "amount", type: "uint256" }, { name: "redeemer", type: "address" }, { name: "until", type: "uint256" }, { name: "nonce", type: "uint256" }] };
+/** The end of a policy, signed by its guardian or its owner. */
+export const STOP = { Stop: [{ name: "policy", type: "bytes32" }] };
 
-export const domain = (chainId, manager) => ({ name: "LimitManager", version: "1", chainId, verifyingContract: manager });
+// The contract gets the hash of each list, and the whole list only of the permission in use.
+const PERMISSION = `tuple(${TYPES.Permission.map((f) => `${f.type === "address[]" ? "bytes32" : f.type} ${f.name}`).join(",")})`;
+const POLICY = `tuple(address account,address agent,address guardian,${PERMISSION}[] permissions,uint256 epoch,uint256 salt)`;
+export const FOREVER = 2 ** 40 - 1;
+
+export const domain = (chainId, manager) => ({ name: "Taut", version: "1", chainId, verifyingContract: manager });
 export const digestOf = (chainId, manager, grant) => TypedDataEncoder.hash(domain(chainId, manager), TYPES, grant);
 export const signGrant = (signer, chainId, manager, grant) => signer.signTypedData(domain(chainId, manager), TYPES, grant);
+export const signStop = (signer, chainId, manager, digest) => signer.signTypedData(domain(chainId, manager), STOP, { policy: digest });
 
-// Who can be paid: a Merkle tree, so that a long list costs the same to sign as a short one.
-const leaf = (a) => keccak256(keccak256(coder.encode(["address"], [a])));
-const pair = (a, b) => keccak256(BigInt(a) < BigInt(b) ? concat([a, b]) : concat([b, a]));
-const layers = (payees) => {
-  const out = [[...new Set(payees.map(getAddress))].map(leaf).sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1))];
-  while (out.at(-1).length > 1) {
-    const l = out.at(-1);
-    out.push(Array.from({ length: Math.ceil(l.length / 2) }, (_, i) => (i * 2 + 1 < l.length ? pair(l[i * 2], l[i * 2 + 1]) : l[i * 2])));
-  }
-  return out;
-};
-/** `null` is anyone, and has to be said. An empty list is a mistake, never a way to say anyone. */
-export const rootOf = (payees) => {
-  if (payees === null) return ANYONE;
+/** The list as it is signed. `null` is anyone, and has to be said. An empty list is a mistake, never a way to say anyone. */
+export const listOf = (payees) => {
+  if (payees === null) return { payees: [], anyone: true };
   if (!payees?.length) throw new Error("A permission needs at least one payee");
-  return layers(payees).at(-1)[0];
+  return { payees: [...new Set(payees.map(getAddress))], anyone: false };
 };
-export const proofOf = (payees, payee) => {
-  if (!payees?.length) return [];
-  const all = layers(payees);
-  let i = all[0].indexOf(leaf(payee));
-  if (i < 0) return [];
-  const proof = [];
-  for (const l of all.slice(0, -1)) { const j = i ^ 1; if (j < l.length) proof.push(l[j]); i >>= 1; }
-  return proof;
-};
+export const hashOf = (payees) => keccak256(concat(payees.map((a) => zeroPadValue(a, 32))));
+/** The policy in the shape that the contract reads. */
+export const onChain = (grant) => ({ ...grant, permissions: grant.permissions.map((p) => ({ ...p, payees: hashOf(p.payees) })) });
 
-/** What the agent sends to use one permission: a payment, with the proof that it may. */
-export const redeemData = ({ grant, signature, index, payees, token, payee, amount }) => {
-  const context = coder.encode([GRANT, "bytes", "uint256", "bytes32[]"], [grant, signature, index, proofOf(payees, payee)]);
-  const execution = token === ZeroAddress
-    ? solidityPacked(["address", "uint256"], [payee, amount])
-    : solidityPacked(["address", "uint256", "bytes"], [token, 0, abis.TestToken.encodeFunctionData("transfer", [payee, amount])]);
-  return abis.LimitManager.encodeFunctionData("redeemDelegations", [[context], [ZeroHash], [execution]]);
-};
+/** The agent signs one payment for somebody else to bring. It is good once, until `until`, and only for `redeemer` if there is one. */
+export async function signOrder(agent, chainId, manager, digest, { index, payee, amount, redeemer = ZeroAddress, until, nonce = newSalt() }) {
+  const signature = await agent.signTypedData(domain(chainId, manager), ORDER, { policy: digest, permission: index, payee, amount, redeemer, until, nonce });
+  return coder.encode(["address", "uint256", "uint256", "bytes"], [redeemer, until, nonce, signature]);
+}
+
+/** What the contract writes down when it pays an order. */
+export const orderId = (chainId, manager, digest, { index, payee, amount, order }) => { const [redeemer, until, nonce] = coder.decode(["address", "uint256", "uint256", "bytes"], order); return TypedDataEncoder.hash(domain(chainId, manager), ORDER, { policy: digest, permission: index, payee, amount, redeemer, until, nonce }); };
+
+/** ERC-7710: what allows one payment. Without an order, only the agent itself can use it. */
+export const contextOf = ({ grant, signature, index, order = "0x" }) => coder.encode([POLICY, "bytes", "uint256", "address[]", "bytes"], [onChain(grant), signature, index, grant.permissions[index]?.payees ?? [], order]);
+export const executionOf = (token, payee, amount) => (token === ZeroAddress
+  ? solidityPacked(["address", "uint256"], [payee, amount])
+  : solidityPacked(["address", "uint256", "bytes"], [token, 0, abis.TestToken.encodeFunctionData("transfer", [payee, amount])]));
+/** What is sent to use one permission. */
+export const redeemData = ({ grant, signature, index, token, payee, amount, order }) => abis.LimitManager.encodeFunctionData("redeemDelegations", [[contextOf({ grant, signature, index, order })], [ZeroHash], [executionOf(token, payee, amount)]]);
 
 /** Reads the reason out of a payment that was refused. */
 export const reasonOf = (data) => {

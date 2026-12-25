@@ -2,7 +2,6 @@
 // and somebody can take exactly that. Tried here on the real contracts.
 import { beforeAll, expect, test } from "vitest";
 import { deploy } from "../src/chain/deployment";
-import { ANYONE } from "../src/chain/grant";
 import { exposure, robbery, maxLossOf, worstCase } from "../src/chain/loss";
 import { pageChain, wallet } from "./chains";
 
@@ -96,8 +95,8 @@ const tooTight = (plan, { permissions, until }) => {
 
 test("money for listed payees is told apart from money for anyone", async () => {
   const now = 1000;
-  const t = (payees, limit) => ({ token: "0x01", payees, limit, perPayment: limit, approvalAfter: limit, period: 0, start: 0, end: 2 ** 40 - 1 });
-  const permissions = [t(ANYONE, 30n), t(`0x${"1".repeat(64)}`, 50n)];
+  const t = (anyone, limit) => ({ token: "0x01", anyone, limit, perPayment: limit, approvalAfter: limit, period: 0, start: 0, end: 2 ** 40 - 1 });
+  const permissions = [t(true, 30n), t(false, 50n)];
   const all = worstCase({ permissions, now, until: 2000 });
   expect([all.total, all.open, all.listed]).toEqual([80n, 30n, 50n]);
   const poor = worstCase({ permissions, balances: { "0x01": 20n }, now, until: 2000 });
@@ -105,7 +104,7 @@ test("money for listed payees is told apart from money for anyone", async () => 
 });
 
 test("a day can hold two periods, and the number knows it", () => {
-  const t = { token: "0x01", payees: ANYONE, limit: 100n, perPayment: 100n, approvalAfter: 100n, period: DAY, start: 0, end: 2 ** 40 - 1 };
+  const t = { token: "0x01", anyone: true, limit: 100n, perPayment: 100n, approvalAfter: 100n, period: DAY, start: 0, end: 2 ** 40 - 1 };
   expect(maxLossOf(t, { now: 0, until: DAY })).toBe(100n);
   expect(maxLossOf(t, { now: HOUR, until: HOUR + DAY })).toBe(200n);
   expect(maxLossOf(t, { now: HOUR, until: HOUR + DAY, spent: 100n, window: 1 })).toBe(100n);
@@ -138,7 +137,7 @@ test("many small payments are counted in full, and only the first are listed", a
 });
 
 test("the number says what happens if more money comes in", () => {
-  const t = { token: "0x01", payees: ANYONE, limit: 100n, perPayment: 100n, approvalAfter: 100n, period: DAY, start: 0, end: 2 ** 40 - 1 };
+  const t = { token: "0x01", anyone: true, limit: 100n, perPayment: 100n, approvalAfter: 100n, period: DAY, start: 0, end: 2 ** 40 - 1 };
   const w = worstCase({ permissions: [t], balances: { "0x01": 150n }, now: 0, until: 3 * DAY });
   expect([w.total, w.topped]).toEqual([150n, 300n]);
 });

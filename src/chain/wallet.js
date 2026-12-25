@@ -2,14 +2,8 @@
 // The page talks to the network only through that wallet, and refuses every
 // network where money is real.
 import { BrowserProvider, formatEther, parseEther } from "ethers";
+import { NETWORKS } from "./networks";
 
-export const NETWORKS = {
-  11155111: { name: "Sepolia", explorer: "https://sepolia.etherscan.io/tx/" },
-  84532: { name: "Base Sepolia", explorer: "https://sepolia.basescan.org/tx/" },
-  11155420: { name: "OP Sepolia", explorer: "https://sepolia-optimism.etherscan.io/tx/" },
-  421614: { name: "Arbitrum Sepolia", explorer: "https://sepolia.arbiscan.io/tx/" },
-  31337: { name: "a local network", explorer: null },
-};
 export const AGENT_GAS = parseEther("0.003"); // for the agent to send its payments
 
 const friendly = (message) => Object.assign(new Error(message), { friendly: true });
@@ -17,15 +11,17 @@ const refusedByOwner = (e) => e?.code === "ACTION_REJECTED" || e?.code === 4001 
 /** Wallets wrap the reason of a refusal in different ways. */
 const revertData = (e) => [e?.data, e?.info?.error?.data, e?.info?.error?.data?.data, e?.info?.error?.data?.originalError?.data, e?.error?.data].find((d) => typeof d === "string" && /^0x[0-9a-f]{8}/i.test(d)) ?? null;
 
-export async function walletChain(injected = globalThis.ethereum, { poll = 1500 } = {}) {
+export async function walletChain(injected = globalThis.ethereum, { poll = 1500, expected } = {}) {
   if (!injected) throw friendly("There is no wallet in this browser. Install one, or keep the test in this page.");
   const provider = new BrowserProvider(injected, "any", { cacheTimeout: -1 });
   provider.pollingInterval = poll;
   const asked = async (work) => { try { return await work(); } catch (e) { if (refusedByOwner(e)) throw friendly("You did not confirm it in your wallet."); throw e; } };
   await asked(() => provider.send("eth_requestAccounts", []));
   const idNow = async () => Number(await provider.send("eth_chainId", []));
-  if (!NETWORKS[await idNow()]) { try { await provider.send("wallet_switchEthereumChain", [{ chainId: "0xaa36a7" }]); } catch { /* said below */ } }
+  const fits = (id) => (expected ? id === expected : Boolean(NETWORKS[id]));
+  if (!fits(await idNow())) { try { await provider.send("wallet_switchEthereumChain", [{ chainId: `0x${(expected ?? 11155111).toString(16)}` }]); } catch { /* said below */ } }
   const chainId = await idNow();
+  if (NETWORKS[expected] && chainId !== expected) throw friendly(`Switch your wallet to ${NETWORKS[expected].name}.`);
   if (!NETWORKS[chainId]) throw friendly("Switch your wallet to a test network such as Sepolia. Taut never runs where money is real.");
   const signer = await provider.getSigner();
   const sign = signer.signTypedData.bind(signer);

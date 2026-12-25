@@ -1,6 +1,6 @@
 // A deployment: the owner's account, the limit manager and the token, on whichever chain.
 import { AbiCoder, ZeroAddress, concat } from "ethers";
-import { FOREVER, abis, bytecode, digestOf, newSalt, reasonOf, redeemData, rootOf, signGrant } from "./grant";
+import { FOREVER, abis, bytecode, contextOf, digestOf, listOf, newSalt, onChain, orderId, reasonOf, redeemData, signGrant, signOrder, signStop } from "./grant";
 
 const coder = AbiCoder.defaultAbiCoder();
 
@@ -34,19 +34,32 @@ export class Deployment {
    * Signs a policy: the agent gets these permissions and nothing else. Each one is
    * { token, payees: [addresses], or null for anyone, limit, perPayment, approvalAfter, period, start, end }.
    */
-  async sign(agent, list, salt = newSalt()) {
+  async sign(agent, list, { salt = newSalt(), guardian = ZeroAddress } = {}) {
     const epoch = await this.read("LimitManager", this.manager, "epochs", [this.account]);
-    const permissions = list.map((p) => ({ token: p.token ?? this.token, payees: rootOf(p.payees), limit: p.limit, perPayment: p.perPayment ?? p.limit, approvalAfter: p.approvalAfter ?? p.limit, period: p.period ?? 0, start: p.start, end: p.end ?? FOREVER }));
-    const grant = { account: this.account, agent, permissions, epoch, salt };
+    const permissions = list.map((p) => ({ token: p.token ?? this.token, ...listOf(p.payees), limit: p.limit, perPayment: p.perPayment ?? p.limit, approvalAfter: p.approvalAfter ?? p.limit, period: p.period ?? 0, start: p.start, end: p.end ?? FOREVER }));
+    const grant = { account: this.account, agent, guardian, permissions, epoch, salt };
     const signature = await signGrant(this.owner, this.chain.chainId, this.manager, grant);
-    return { grant, signature, digest: digestOf(this.chain.chainId, this.manager, grant), payees: list.map((p) => p.payees) };
+    return { grant, signature, digest: digestOf(this.chain.chainId, this.manager, grant), payees: permissions.map((p) => (p.anyone ? null : p.payees)) };
   }
 
   /** The agent, or whoever has its key, makes a payment under one permission. */
-  async pay(signer, policy, index, payee, amount) {
-    const data = redeemData({ grant: policy.grant, signature: policy.signature, index, payees: policy.payees[index], token: policy.grant.permissions[index]?.token ?? this.token, payee, amount });
+  async pay(signer, policy, index, payee, amount, order) {
+    const data = redeemData({ grant: policy.grant, signature: policy.signature, index, order, token: policy.grant.permissions[index]?.token ?? this.token, payee, amount });
     return withReason(await this.chain.send(signer, { to: this.manager, data }));
   }
+
+  /** The agent signs a payment that anybody, or only `redeemer`, can bring. It needs no ether for that. */
+  async order(agent, policy, index, payee, amount, { redeemer, seconds = 60, nonce } = {}) { return signOrder(agent, this.chain.chainId, this.manager, policy.digest, { index, payee, amount, redeemer, nonce, until: await this.chain.now() + seconds }); }
+
+  /** Whether an order was already collected. The contract knows, whatever the seller says. */
+  wasUsed(policy, index, payee, amount, order) { return this.read("LimitManager", this.manager, "used", [this.account, orderId(this.chain.chainId, this.manager, policy.digest, { index, payee, amount, order })]); }
+
+  /** What a facilitator needs to collect that order: the ERC-7710 permission context. */
+  context(policy, index, order) { return contextOf({ grant: policy.grant, signature: policy.signature, index, order }); }
+
+  /** The guardian, or the owner, ends a policy with a signature. It costs nothing, and anybody can carry it. */
+  signStop(signer, policy) { return signStop(signer, this.chain.chainId, this.manager, policy.digest); }
+  async stop(carrier, policy, signature) { return withReason(await this.chain.send(carrier, { to: this.manager, data: abis.LimitManager.encodeFunctionData("stop", [onChain(policy.grant), signature]) })); }
 
   revoke(policy, ...indexes) { return this.#switch("revoke", policy, indexes); }
   restore(policy, ...indexes) { return this.#switch("restore", policy, indexes); }
@@ -60,7 +73,7 @@ export class Deployment {
 
   /** What each permission has spent and whether it is revoked, read from the chain. */
   async statesOf(policy) {
-    const over = await this.read("LimitManager", this.manager, "epochs", [this.account]) !== policy.grant.epoch;
+    const over = await this.read("LimitManager", this.manager, "epochs", [this.account]) !== policy.grant.epoch || await this.read("LimitManager", this.manager, "stopped", [this.account, policy.digest]);
     const revoked = await this.read("LimitManager", this.manager, "revoked", [this.account, policy.digest]);
     return Promise.all(policy.grant.permissions.map(async (_, i) => {
       const [amount, window] = await this.read("LimitManager", this.manager, "spent", [this.account, policy.digest, i]);
@@ -68,7 +81,7 @@ export class Deployment {
     }));
   }
 
-  maxLossOnChain(policy, index, until) { return this.read("LimitManager", this.manager, "maxLoss", [policy.grant, index, until]); }
+  maxLossOnChain(policy, index, until) { return this.read("LimitManager", this.manager, "maxLoss", [onChain(policy.grant), index, until]); }
 }
 
 const withReason = (receipt) => (receipt.ok ? receipt : { ...receipt, reason: reasonOf(receipt.error) });
