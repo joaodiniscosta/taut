@@ -50,3 +50,22 @@ jobs:
     steps:
       - id: page
         uses: actions/deploy-pages@v4
+
+  live:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The command that others download works, and says no when it should
+        run: |
+          taut() { npx -y https://joaodiniscosta.github.io/taut/taut.tgz "$@"; }
+          for i in 1 2 3 4 5; do taut --help && break; sleep 20; done
+          taut check examples/accounts-payable.json --max-loss 5000
+          if taut check examples/accounts-payable.json --max-loss 4000; then exit 1; fi
+      - name: So does its MCP server
+        run: |
+          { echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"check","version":"1"}}}'; sleep 1; echo '{"jsonrpc":"2.0","method":"notifications/initialized"}'; echo '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"taut_pay","arguments":{"to":"alder-cloud.test","amount":20,"reason":"A check"}}}'; sleep 15; } | npx -y https://joaodiniscosta.github.io/taut/taut.tgz mcp --policy examples/accounts-payable.json | tee answers.txt
+          grep -q '"paid":true' answers.txt
