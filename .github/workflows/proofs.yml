@@ -1,0 +1,30 @@
+name: Proofs
+
+# Proves the properties of tests/solidity/Proofs.t.sol for all values, and then
+# checks that the proofs fail when there is a mistake in the contracts.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [contracts/**, tests/solidity/Proofs.t.sol, tests/solidity/mutants.js, scripts/prove.js, .github/workflows/proofs.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: npm ci
+      - run: pip install halmos==0.3.3
+      - run: npm run prove
+      - run: npm run prove -- mistakes
