@@ -25,6 +25,15 @@ jobs:
       - run: npm run test:contracts
       - run: npm test
       - run: npm run build
+      - run: npm run build:tools
+      - name: The Action in the repository is the one its source makes
+        run: git diff --exit-code --stat action/dist
+      - name: The Action accepts the examples
+        uses: ./
+        with:
+          policy: examples/accounts-payable.json
+          max-loss: 5000
+          reports: reports
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

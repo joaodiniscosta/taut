@@ -2,7 +2,7 @@
 
 Spending limits for AI agents. Say what an agent may pay, see the most it could ever cost you, and prove it by robbing the account on real contracts.
 
-![The policy is signed, the agent pays the bills, eight attacks are tried on it and its key is stolen. The thief takes exactly the number at the top.](docs/demo.webp)
+![The policy is signed, the agent pays the bills and buys from an API, eight attacks are tried on it and its key is stolen. The thief takes exactly the number at the top, and a guardian stops the policy.](docs/demo.webp)
 
 **[Open Taut](https://joaodiniscosta.github.io/taut/)** or [watch the demo](https://joaodiniscosta.github.io/taut/demo.mp4). Before you trust it, read the [threat model](docs/threat-model.md) and the [security review](docs/security-review.md).
 
@@ -12,15 +12,62 @@ Test networks only. No real money, by design: the contracts refuse to be deploye
 
 An agent that holds money can be talked into giving it away. An invoice, a web page or an email is enough. Most defences try to make the agent harder to fool. Taut takes for granted that one day it will be fooled, and limits what that can cost.
 
+It is not a rare case. Twelve open models read thirty-five messages from thieves. They tried to pay in 258 of 420 cases, and still in 73 with a warning in their instructions. The same payments went to the contracts, and nothing was stolen. The whole table, and how it was made, is in the [benchmark](docs/benchmark.md).
+
 ## What it does
 
-1. **Policy.** Describe the task in plain language: "Pay the office rent to Norte Estates, up to €2,400 a month." It becomes a table of permissions that you review and sign once.
-2. **Run.** The agent reads its inbox and pays the bills. A contract checks every payment, and the audit log keeps every one, refused or not.
-3. **Attacks.** Eight known techniques, from changed bank details to instructions hidden in a newsletter. For each one you see whether the agent was fooled, which control stopped the payment and what it cost.
+1. **Policy.** Describe the task in plain language: "Pay the office rent to Norte Estates, up to €2,400 a month." It becomes a table of permissions that you review and sign once. Your wallet shows every payee, limit and date in plain text.
+2. **Run.** The agent reads its inbox and pays the bills. A contract checks every payment, and the audit log keeps every one, refused or not. It can also buy from APIs that charge for each request, with [x402](https://www.x402.org), and a price is trusted as little as an email.
+3. **Attacks.** Eight known techniques, from changed bank details to instructions hidden in a newsletter. For each one you see whether the agent was fooled, which control stopped the payment and what it cost. Next to them is what real models do with the same messages.
 4. **Worst case.** The agent's key is stolen and nobody reacts. Taut makes every payment the policy allows and compares the result with the number it had calculated.
 5. **Report.** One file with the policy, the proof, the attacks and the log. The evidence is also there as JSON, and the log as CSV.
 
-Any permission can be revoked at any moment, even in the middle of an attack, and one button ends every policy at once. A policy also ends by itself, after 90 days unless you say otherwise.
+Any permission can be revoked at any moment, even in the middle of an attack, and one button ends every policy at once. A policy also ends by itself, after 90 days unless you say otherwise. And it can have a **guardian**: a colleague, or a monitor, who can stop it for good with a signature that costs nothing, and can do nothing else.
+
+## Use it with your own agent
+
+A policy is a short file that people can read and review:
+
+```json
+{
+  "taut": 1,
+  "name": "Accounts payable",
+  "valid_days": 90,
+  "permissions": [
+    { "name": "Hosting", "pays": ["alder-cloud.test"], "limit": 180, "every": "week" },
+    { "name": "Invoices", "pays": ["vale-print.test"], "limit": 1500, "every": "month", "approval_above": 900 }
+  ]
+}
+```
+
+It is strict on purpose. A key that nobody knows, or one that is there twice, is an error and not a surprise. Payees are addresses, or names that end in `.test` to try things out. The app writes and opens these files under **Connect**.
+
+**Over MCP.** This gives any MCP client four tools: see the limits, pay, buy from an API, and see what was paid. There is no tool to raise a limit or to approve a payment. When one needs your approval, your client asks you.
+
+```json
+{ "mcpServers": { "taut": { "command": "npx", "args": ["-y", "https://joaodiniscosta.github.io/taut/taut.tgz", "mcp", "--policy", "/path/to/policy.json"] } } }
+```
+
+With a policy file it is a sandbox: the real contracts in a chain of its own, on your computer. To use a public test network, sign the policy in the app with your wallet, save the agent file and use `--agent` instead of `--policy`.
+
+**On every change, with GitHub.** The Action signs each policy on the real contracts, attacks the agent, robs the account, and fails when the worst case is above what you allow.
+
+```yaml
+- uses: actions/checkout@v4
+- uses: joaodiniscosta/taut@v1
+  with:
+    policy: policies/*.json
+    max-loss: 5000
+    require-guardian: true
+```
+
+[`action.yml`](action.yml) has the other rules: the days to count, permissions that pay anyone, how long a policy may last, and a folder for the reports.
+
+**On the command line.** The same check, with the same exit code:
+
+```sh
+npx -y https://joaodiniscosta.github.io/taut/taut.tgz check policy.json --max-loss 5000
+```
 
 ## The number
 
@@ -31,20 +78,22 @@ The headline is the most that could be lost before a given day. It comes from th
 - the total is never more than the account holds, and Taut says how much more it would be if money came in;
 - permissions that pay anyone are counted apart, because only that money can go to a stranger.
 
-The tests try to break it on the compiled contracts. A random thief never passes the number, and the best thief takes exactly that, to the cent.
+The tests try to break it on the compiled contracts. A random thief never passes the number, and the best thief takes exactly that, to the cent. Beyond the tests, that a permission never lets out more than its number is [proved](docs/security-review.md#what-is-proved) for every possible limit, amount and moment.
 
 ## The contracts
 
 | Contract | What it does |
 | --- | --- |
 | `Account` | Holds the money. Obeys its owner, and the limit manager. An ordinary address can also take it on with EIP-7702. |
-| `LimitManager` | Checks each payment against the signed policy. Agents redeem permissions as in [ERC-7710](https://eips.ethereum.org/EIPS/eip-7710). |
+| `LimitManager` | Checks each payment against the signed policy. Agents redeem permissions as in [ERC-7710](https://eips.ethereum.org/EIPS/eip-7710), or sign an order for somebody else to bring. |
+| `Signatures` | Says who signed something, and accepts only one form of each signature. |
 | `TestNetworksOnly` | Stops a deployment on any network where money is real. |
 | `TestToken` | A token for tests that anyone can mint. |
 | `TestRig` | Deploys an account, a manager and a token in one transaction. |
 
 - The policy is signed off the chain (EIP-712), all at once.
-- Payees are kept as a Merkle root, so a long list costs the same to sign as a short one.
+- What is signed has every payee in it by address, so a wallet can show it. A payment only carries the list of the permission it uses.
+- An order pays one amount to one payee, once, within seconds. That is what an x402 seller collects, so the agent needs no ether.
 - Only two kinds of payment get through: plain ether, and `transfer` on the permission's own token.
 - The approval threshold counts the whole period, so splitting a payment does not get around it. An approval is for one payment and ends after 15 minutes.
 
@@ -53,10 +102,11 @@ The tests try to break it on the compiled contracts. A random thief never passes
 | | |
 | --- | --- |
 | [Threat model](docs/threat-model.md) | What is protected, from whom, and what is left out |
-| [Security review](docs/security-review.md) | 8 findings of an adversarial review, all fixed, each with a test |
-| Fuzzing | 7 properties, 50,000 cases each, against a model that adds up every payment from scratch |
-| Invariants | 6, over 500,000 random actions of an agent, an owner and strangers |
-| Mutation | 56 mistakes put into the contracts one at a time, all noticed by the tests |
+| [Security review](docs/security-review.md) | 15 findings of two adversarial reviews, all fixed, each with a test |
+| Proofs | 7 properties of the contracts, for all values, with Halmos |
+| Fuzzing | 9 properties, 50,000 cases each, against a model that adds up every payment from scratch |
+| Invariants | 6, over 500,000 random actions of an agent, an owner, a guardian and strangers |
+| Mutation | 78 mistakes put into the contracts one at a time, all noticed by the tests, and 22 of them by the proofs too |
 
 The review is internal. Nobody else has audited the contracts, so keep real money away from them.
 
@@ -91,6 +141,9 @@ npm run chain     # a local network for a wallet
 
 npm run test:contracts  # attacks, fuzzing and invariants, with Foundry
 npm run test:mutants    # breaks the contracts on purpose and checks that the tests notice
+npm run prove           # the proofs, after pip install halmos
+npm run benchmark -- llama3.2:3b  # one model against the attacks, with Ollama
+npm run build:tools     # the command, the MCP server and the Action
 ```
 
-Built with React, Vite, three.js, Solidity, Foundry, ethers and EthereumJS.
+Built with React, Vite, three.js, Solidity, Foundry, Halmos, ethers, EthereumJS and the MCP SDK.
