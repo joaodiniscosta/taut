@@ -217,7 +217,8 @@ export class Session {
   sign() {
     return this.#busy("signing", async () => {
       const lack = this.missing(); if (lack) throw friendly(lack);
-      if (this.policy && !this.state.closed) this.#note(await this.deployment.revokeAll(), { actor: "Owner", action: "Revoked every earlier policy" });
+      // Both would be good at once, and the number would only count the new one.
+      if (this.policy && !this.state.closed && !await this.#takesAway("The policy from before", () => this.deployment.revokeAll(), { actor: "Owner", action: "Revoked every earlier policy" })) throw friendly(this.state.problem);
       const holds = toMoney(this.state.holds); const has = await this.deployment.balanceOf(this.deployment.token);
       if (holds > has) this.#note(await this.deployment.mint(holds - has), { actor: "Owner", action: "Funded the account", amount: holds - has });
       if (holds < has) this.#note(await this.deployment.execute(this.deployment.token, abis.TestToken.encodeFunctionData("transfer", [this.owner.address, has - holds])), { actor: "Owner", action: "Withdrew from the account", amount: has - holds });
@@ -240,10 +241,16 @@ export class Session {
   }
   #note(receipt, entry) { this.set((s) => ({ log: [{ ...entry, id: s.log.length + 1, hash: receipt.hash, ok: receipt.ok, gas: receipt.gas, block: receipt.block, time: receipt.time, reason: receipt.reason?.name ?? null }, ...s.log].slice(0, 500) })); return receipt; }
 
+  /** The owner takes a right away. A network can refuse that, or the wallet can, and then nobody may think that it is done. */
+  async #takesAway(what, work, entry) {
+    let why = "The network refused it, and the agent can still pay. Try again.";
+    try { if (this.#note(await work(), entry).ok) return true; } catch (error) { if (error.friendly) why = `${error.message} The agent can still pay.`; else console.error(error); }
+    this.set({ problem: `${what} was not revoked. ${why}` }); return false;
+  }
   /** Revokes or restores one permission. It works in the middle of anything: that is the point of it. */
-  async revoke(i) { if (!this.current || this.state.live[i]?.revoked) return; this.#note(await this.deployment.revoke(this.policy, i), { actor: "Owner", action: "Revoked", permission: this.state.permissions[i].label }); await this.#refresh({ robbery: null }); }
+  async revoke(i) { if (!this.current || this.state.live[i]?.revoked) return; const { label } = this.state.permissions[i]; const done = await this.#takesAway(`“${label}”`, () => this.deployment.revoke(this.policy, i), { actor: "Owner", action: "Revoked", permission: label }); await this.#refresh({ robbery: null, ...(done ? { problem: null } : {}) }); }
   /** The way out: ends every policy of the account at once. It cannot be undone, only signed again. */
-  async revokeAll() { if (!this.state.signed || this.state.closed) return; this.stop(); this.#note(await this.deployment.revokeAll(), { actor: "Owner", action: "Revoked everything" }); await this.#refresh({ robbery: null, closed: true }); }
+  async revokeAll() { if (!this.state.signed || this.state.closed) return; this.stop(); if (await this.#takesAway("The policy", () => this.deployment.revokeAll(), { actor: "Owner", action: "Revoked everything" })) await this.#refresh({ robbery: null, closed: true, problem: null }); }
   /** The guardian signs, which costs nothing, and anybody brings it to the contract. It cannot be undone, not even by the owner. */
   async guardianStops(signature) {
     if (!this.current || this.state.closed || !(this.guard || signature)) return;

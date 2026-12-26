@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { conclusion, findings, toCsv, toHtml, toJson } from "../lib/report";
 import { save } from "../lib/save";
 import { NAME } from "../name";
+import { Problem } from "./Policy";
 
 // The report carries its typeface with it, so that it looks the same wherever it is opened.
 let font = null;
@@ -18,6 +19,7 @@ export function Report({ session, state }) {
     <div className="columns report">
       <section>
         <h2>Report</h2>
+        <Problem state={state} />
         <p className="lead">{conclusion(f)}</p>
         {lacks.length > 0 && <p className="note">Not carried out yet: {lacks.join(" and ")}. {!f.robbery && <button type="button" className="link" onClick={() => session.go(3)}>Go to the worst case</button>} {f.attacks.tried < 8 && <button type="button" className="link" onClick={() => session.go(2)}>Go to the attacks</button>}</p>}
         <div className="downloads">
