@@ -40,6 +40,9 @@ export const EXAMPLES = [
 const still = { attempt: async () => {}, pause: async () => {} };
 let ids = 0;
 const row = (p) => ({ id: `p${ids += 1}`, label: p.label, payees: p.payees ?? [], anyone: Boolean(p.anyone), limit: p.limit ?? 0, perPayment: p.perPayment ?? null, approvalAfter: p.approvalAfter ?? null, period: p.period ?? "month" });
+const blank = (v) => v === null || v === undefined || v === "";
+/** An amount somebody is still writing. What is not a number yet lets nothing out, and `missing` says so before anything is signed. */
+const readMoney = (v) => (Number.isFinite(Number(v)) ? toMoney(v || 0) : 0n);
 const big = (_, v) => (typeof v === "bigint" ? String(v) : v);
 const friendly = (message) => Object.assign(new Error(message), { friendly: true });
 
@@ -149,7 +152,7 @@ export class Session {
   #terms(now) {
     const end = now + this.state.valid * DAY; // a policy that nobody remembers ends by itself
     return this.state.permissions.map((p) => {
-      const limit = toMoney(p.limit || 0); const least = (v) => (v === null || v === undefined || v === "" ? limit : toMoney(v) < limit ? toMoney(v) : limit);
+      const limit = readMoney(p.limit); const least = (v) => (blank(v) ? limit : readMoney(v) < limit ? readMoney(v) : limit);
       return { token: this.deployment?.token ?? "0x", payees: p.anyone ? null : p.payees.map((x) => x.address), limit, perPayment: least(p.perPayment), approvalAfter: least(p.approvalAfter), period: PERIODS.find((x) => x.id === p.period).seconds, start: now, end };
     });
   }
@@ -161,6 +164,8 @@ export class Session {
     if (lost) return `Say who “${lost.label}” can pay.`;
     const empty = permissions.find((p) => !(p.limit > 0));
     if (empty) return `Set a limit for “${empty.label}”.`;
+    const odd = permissions.find((p) => [p.perPayment, p.approvalAfter].some((v) => !blank(v) && !Number.isFinite(Number(v))));
+    if (odd) return `One of the amounts of “${odd.label}” is not a number.`;
     const { guardian } = this.state;
     return guardian.kind === "address" && (!isAddress(guardian.address) || getAddress(guardian.address) === ZeroAddress) ? "The guardian needs a valid address." : null;
   }
@@ -209,7 +214,7 @@ export class Session {
   /** How much of each permission is used, 0 to 1. */
   usage() {
     const { live, now, permissions } = this.state;
-    if (!this.current) return permissions.map((p) => ({ used: 0, spent: 0n, left: toMoney(p.limit || 0), limit: toMoney(p.limit || 0), revoked: false, expired: false }));
+    if (!this.current) return permissions.map((p) => ({ used: 0, spent: 0n, left: readMoney(p.limit), limit: readMoney(p.limit), revoked: false, expired: false }));
     return this.policy.grant.permissions.map((p, i) => {
       const spent = live[i].window === windowAt(p, now) ? live[i].spent : 0n;
       return { used: p.limit ? Number((spent * 10000n) / p.limit) / 10000 : 1, spent, left: p.limit - spent, limit: p.limit, revoked: live[i].revoked, expired: now >= p.end };

@@ -8,7 +8,7 @@ export const Problem = ({ state }) => state.problem && <p className="problem" ro
 
 function Amount({ value, onChange, label, empty }) {
   const has = value !== null && value !== undefined && value !== "";
-  return <span className="amount">{has && "€"}<input inputMode="decimal" aria-label={label} placeholder={empty} value={value ?? ""} onChange={(e) => { const v = e.target.value.replace(",", ".").replace(/[^\d.]/g, "").slice(0, 9); onChange(v === "" ? null : v.endsWith(".") || /\.\d?0$/.test(v) ? v : Number(v)); }} /></span>;
+  return <span className="amount">{has && "€"}<input inputMode="decimal" aria-label={label} placeholder={empty} value={value ?? ""} onChange={(e) => { const v = e.target.value.replace(",", ".").replace(/[^\d.]/g, "").replace(/^([^.]*\.)|\./g, "$1").slice(0, 9); onChange(v === "" ? null : v.endsWith(".") || /\.\d?0$/.test(v) ? v : Number(v)); }} /></span>;
 }
 
 function Row({ p, i, session }) {
