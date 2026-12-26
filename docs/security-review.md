@@ -4,10 +4,10 @@ An adversarial review of Taut, made while building versions 1.0 and 1.1. **It is
 
 | | |
 | --- | --- |
-| Scope | The contracts (`Account`, `LimitManager`, `Signatures`, `TestNetworksOnly`), the calculation in `src/chain/loss.js` and, since 1.1, the policy file, purchases with x402, the MCP server, the command and the Action |
+| Scope | The contracts (`Account`, `LimitManager`, `Signatures`, `TestNetworksOnly`), the calculation in `src/chain/loss.js` and, since 1.1, the policy file, purchases with x402, the MCP server, the command, the Action and its comparison of a pull request, and the monitor |
 | Out of scope | `TestToken.sol` (anyone can mint it, on purpose), wallets, models |
 | Method | Reading line by line with the agent as the attacker, a working attack for each finding, fuzzing, invariants, proofs, Slither, and mutation testing |
-| Result | 15 findings, all fixed. Those of 1.1 were found in the new code before it was published |
+| Result | 22 findings, all fixed. Those of 1.1 were found in the new code before it was published |
 
 ## Findings
 
@@ -28,6 +28,13 @@ An adversarial review of Taut, made while building versions 1.0 and 1.1. **It is
 | T-13 | The agent could write lines of its own into the request for approval | Low | Fixed in 1.1 |
 | T-14 | A server that never finished could keep the agent busy for ever | Low | Fixed in 1.1 |
 | T-15 | The sample seller could take somebody else's payment for its own | Low | Fixed in 1.1 |
+| T-16 | The Action let a change through when it had nothing to compare with | Medium | Fixed in 1.1 |
+| T-17 | A big increase in small pieces got around `max-increase` | Medium | Fixed in 1.1 |
+| T-18 | An increase that begins in the second month looked like none | Low | Fixed in 1.1 |
+| T-19 | A node that leaves payments out blinded the monitor | Medium | Fixed in 1.1 |
+| T-20 | The monitor could stop an honest agent for good | Medium | Fixed in 1.1 |
+| T-21 | Many small alerts could push a big one out | Low | Fixed in 1.1 |
+| T-22 | A name in a watch file could write to the terminal | Low | Fixed in 1.1 |
 
 ### T-01. Storage left by another wallet could name a stranger as the owner
 
@@ -134,10 +141,60 @@ It compared its balance before and after. With two buyers at the same moment, on
 **Fix.** It reads the transfers of its own transaction.
 **Test.** `a contract that moves nothing pays for nothing`
 
+### T-16. The Action let a change through when it had nothing to compare with
+
+A limit on what a pull request adds is only worth something if it fails when it cannot know. There were three ways to pass it like that. With the event `pull_request_target` the files on disk are the old ones, so every change was compared with itself. GitHub lists at most 3,000 files of a pull request, so a policy could hide behind the others. And with an empty `github-token` nothing was compared at all.
+
+**Fix.** With `max-increase`, each of the three is an error that says what to do.
+**Test.** `it is not fooled by an event where the change is not on disk`, `a policy cannot hide behind thousands of other files`, `a limit on the increase does not pass because there was nothing to compare with`
+
+### T-17. A big increase in small pieces got around `max-increase`
+
+The limit was on each policy. A change that adds €900 to each of ten policies passed a limit of €1,000.
+
+**Fix.** Everything that a pull request adds counts together. What another policy gives up is not taken off, because it can belong to another agent.
+**Test.** `an increase in small pieces is still the whole increase`
+
+### T-18. An increase that begins in the second month looked like none
+
+"€1,000 in total" and "€1,000 a month" cost the same in thirty days. The comparison called such a change neutral, while over the ninety days of the policy it was three times as much.
+
+**Fix.** When the days say that nothing changed, the whole life of the policy decides, and both numbers are in the comment.
+**Test.** `what the days hide is said too`
+
+### T-19. A node that leaves payments out blinded the monitor
+
+The monitor reads the payments from the logs that a node gives. A node that is behind, or that belongs to a thief, can leave some of them out and answer everything else correctly.
+
+**Fix.** The contract keeps the sum of each period. The monitor compares it with what it saw, and a gap that is still there on the next look is an alarm. It can also use several nodes.
+**Test.** `a node that leaves payments out is found out`
+
+### T-20. The monitor could stop an honest agent for good
+
+A stop cannot be undone, so a false alarm is expensive. The monitor kept the last 5,000 payments. An agent that makes many small ones would pass that in a month, and then an old payee looked new, and the sums did not add up any more. It would also have stopped a policy for something that happened long before the monitor was there.
+
+**Fix.** It keeps what the rules have learned, and not the payments. What was over a day before a new monitor came is told, and does not stop anything.
+**Test.** `it forgets payments and not what they taught`, `what was over long before it came is told, and is no reason to stop`
+
+### T-21. Many small alerts could push a big one out
+
+When the SIEM does not answer, alerts wait, up to a thousand. The oldest was dropped first. A thief could rob the account and then cause a thousand small alerts.
+
+**Fix.** The least serious goes first.
+**Test.** `a flood of small alerts does not push a big one out`
+
+### T-22. A name in a watch file could write to the terminal
+
+Names from the file are printed with each alert. One with control characters could clear the screen or fake a line.
+
+**Fix.** Those characters are taken out, as in policy files.
+**Test.** `a name in the file cannot write to the terminal`
+
 ## Known, and left as it is
 
 - **An order can be collected until it ends**, even if the seller first said no. That is how x402 works. It lasts a minute by default and ten at most.
-- **Anybody can make the contract write a `Stopped` event** about a policy that they made up, with somebody else's account in it. It changes nothing in any real policy. A monitor should watch the digests it knows.
+- **Anybody can make the contract write a `Stopped` event** about a policy that they made up, with somebody else's account in it. It changes nothing in any real policy. The monitor of Taut only listens to the policy it was given.
+- **A monitor can be wrong.** Its rules are guesses about what is normal, and a stop is for good. By default it only tells. To let it stop is a choice, and a new policy is one signature away.
 - **The guardian's stop cannot be undone.** A stop that could be undone would leave an old signature lying around that works again one day.
 
 ## Attacks that did not work
@@ -174,7 +231,7 @@ Together they are an induction. Each payment takes from the number at least what
 | Proofs | See above | 7 properties and 2 lemmas |
 | Mutation | One mistake at a time is put into the contracts, to see whether the Solidity tests notice | 78 of 78 noticed |
 | Static analysis | Slither 0.11.6, 102 detectors | 20 results, none exploitable |
-| App and tools | Contracts on two virtual machines, the calculation, the agents, whole sessions, the command, the Action, the MCP server with a real client | 206 tests |
+| App and tools | Contracts on two virtual machines, the calculation, the agents, whole sessions, the command, the MCP server with a real client, the monitor on a local network, the Action against a stand-in for GitHub | 270 tests |
 
 The first round of mutation testing, for 1.0, noticed 43 of 56 mistakes. One of those that got through removed the check of the function being called, which would have let the agent ask for an `approve`. The contract was right and the tests were not, so the missing ones were written. The first round for 1.1 noticed 77 of 78: nobody had tried a good signature with something more behind it.
 

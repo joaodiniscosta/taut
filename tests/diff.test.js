@@ -17,6 +17,10 @@ describe("what a change to a policy means", () => {
     const tight = policy([row({ max_per_payment: 20, approval_above: 20 })]); expect(said(tight, policy()).map((c) => c[0])).toEqual([true, true]); expect(said(tight, policy([row({ max_per_payment: 30, approval_above: 10 })])).map((c) => c[0])).toEqual([true, false]);
   });
   test("a higher limit counts even if the owner has to approve the rest", () => { const d = diff(policy([row({ approval_above: 50 })]), policy([row({ approval_above: 50, limit: 9000 })])); expect(d.was.total).toBe(d.now.total); expect(d.wider).toBe(true); });
+  test("what the days hide is said too", () => {
+    const once = policy([row({ limit: 1000, every: "once" })]); const month = policy([row({ limit: 1000, every: "month" })]); const d = diff(once, month); expect([d.was.total, d.now.total, d.life]).toEqual([1000, 1000, { was: 1000, now: 3000 }]); expect(d.wider).toBe(true); expect(diff(month, once).wider).toBe(false);
+    expect(changeText(d)).toContain("The worst case stays at €1,000, in 30 days. Over its whole life, from €1,000 to €3,000."); expect(changeMarkdown({ file: "a", from: "a", before: once, after: month, days: 30 })).toContain("from €1,000 to €3,000"); expect(changeText(diff(once, once))).not.toContain("whole life");
+  });
   test("the policy as a whole", () => {
     const g = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"; const h = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
     expect(said(policy(), policy([row()], { valid_days: 365 }))[0][0]).toBe(true); expect(said(policy(), policy([row()], { guardian: g }))[0][0]).toBe(false); expect(said(policy([row()], { guardian: g }), policy())[0]).toEqual([true, expect.stringContaining("the guardian is gone")]); expect(said(policy([row()], { guardian: g }), policy([row()], { guardian: h }))[0][0]).toBe(true);

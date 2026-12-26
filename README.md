@@ -90,7 +90,7 @@ taut diff before.json after.json --max-increase 1000
 
 ```sh
 taut key guardian.key          # makes the key and says its address: that is the guardian of the policy
-taut watch taut-watch.json --key guardian.key --stop high --webhook https://siem.example/alerts
+taut watch taut-watch.json --key guardian.key --stop high --state seen.json --webhook https://siem.example/alerts
 ```
 
 | It looks for | By default | |
@@ -137,7 +137,7 @@ The tests try to break it on the compiled contracts. A random thief never passes
 | | |
 | --- | --- |
 | [Threat model](docs/threat-model.md) | What is protected, from whom, and what is left out |
-| [Security review](docs/security-review.md) | 15 findings of two adversarial reviews, all fixed, each with a test |
+| [Security review](docs/security-review.md) | 22 findings of three adversarial reviews, all fixed, each with a test |
 | Proofs | 7 properties of the contracts, for all values, with Halmos |
 | Fuzzing | 9 properties, 50,000 cases each, against a model that adds up every payment from scratch |
 | Invariants | 6, over 500,000 random actions of an agent, an owner, a guardian and strangers |

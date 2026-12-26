@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { genuine } from "../src/agents/messages";
-import { robbery } from "../src/chain/loss";
+import { robbery, windowAt } from "../src/chain/loss";
 import { toMoney } from "../src/lib/money";
 import { toOcsf } from "../src/monitor/ocsf";
-import { DEFAULTS, atLeast, readRules, review } from "../src/monitor/rules";
+import { DEFAULTS, atLeast, readRules, review, watcher } from "../src/monitor/rules";
 import { Session } from "../src/session";
 
 const DAY = 86400; const START = 1_800_000_000; const A = "0xA"; const B = "0xB"; const C = "0xC";
@@ -25,6 +25,11 @@ describe("the rules of the monitor", () => {
   test("the same bill twice in a day", () => { expect(look([pay(0, 1, 20), pay(3600, 1, 20)])).toEqual([["repeated", "medium"]]); expect(look([pay(0, 1, 20), pay(25 * 3600, 1, 20)])).toEqual([]); });
   test("hours, where people live", () => { const at = Date.UTC(2027, 6, 1, 6, 30) / 1000 - START; const hours = { from: 7, to: 20, zone: "Europe/Lisbon" }; expect(look([pay(at, 1, 5)], { ...DEFAULTS, hours })).toEqual([]); expect(look([pay(at, 1, 5)], { ...DEFAULTS, hours: { ...hours, zone: "UTC" } })).toEqual([["hours", "medium"]]); });
   test("the same payments always give the same alerts", () => { const l = [pay(0, 0, 2400), pay(20, 1, 180)]; const uids = (x) => review(x, { permissions, labels }).map((f) => f.uid); expect(uids(l)).toEqual(uids(l)); expect(uids(l.slice(0, 1))).toEqual(uids(l).slice(0, 1)); });
+  test("it forgets payments and not what they taught, so ten thousand small ones raise no false alarm", () => {
+    const about = { permissions, labels }; const l = Array.from({ length: 10_000 }, (_, i) => pay(i * 200, 3, 0.005 + (i % 7) / 1e4)); const all = review(l, about).map((f) => f.uid); expect(all.filter((u) => u.startsWith("stranger"))).toEqual([`stranger:${l[0].id}`]);
+    const first = watcher(about); const a = l.slice(0, 6000).flatMap(first.see); const memory = JSON.stringify(first.memory()); expect(memory.length).toBeLessThan(5000); const second = watcher({ ...about, memory: JSON.parse(memory) }); const b = l.slice(6000).flatMap(second.see); expect([...a, ...b].map((f) => f.uid)).toEqual(all);
+    expect(second.spentIn(3, windowAt(permissions[3], l.at(-1).time))).toBe(l.filter((x) => x.time < START + 30 * DAY).reduce((n, x) => n + x.amount, 0n));
+  });
   test("rules somebody wrote", () => {
     expect(readRules()).toEqual(DEFAULTS); expect(readRules({ burst: { payments: 9 }, repeated: null })).toMatchObject({ burst: { payments: 9, minutes: 10 }, repeated: null }); expect(readRules({ hours: { from: 8, to: 18 } }).hours).toEqual({ from: 8, to: 18, zone: "UTC" });
     for (const [bad, says] of [[{ brust: {} }, "no rule"], [{ burst: { count: 1 } }, "has no"], [{ burst: { payments: "4" } }, "number"], [{ hours: { zone: "Mars" } }, "time zone"], [{ hours: { from: 20, to: 7 } }, "before"], [[], "object"], [{ burst: 3 }, "object"], [{ constructor: {} }, "no rule"]]) expect(() => readRules(bad)).toThrow(says);

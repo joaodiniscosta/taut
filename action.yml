@@ -27,7 +27,7 @@ inputs:
     description: On a pull request, whether to compare each policy with the one before the change.
     default: "true"
   max-increase:
-    description: The most that a change may add to the worst case of a policy, in euros. Empty means no limit.
+    description: The most that a pull request may add to the worst case, over all the policies it touches, in euros. Empty means no limit.
     default: ""
   comment:
     description: 'Whether to write the comparison as a comment on the pull request. The job needs the permission "pull-requests: write".'
@@ -44,7 +44,7 @@ outputs:
   max-loss:
     description: The highest worst case among the policies, in euros.
   max-increase:
-    description: The largest increase of a worst case in a pull request, in euros. Empty when nothing was compared.
+    description: What the pull request adds to the worst case, over all the policies it touches, in euros. Empty when nothing was compared.
 runs:
   using: node24
   main: action/dist/index.mjs

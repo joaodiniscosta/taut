@@ -71,11 +71,18 @@ describe("the monitor on a network", () => {
   test("payments and stops of other policies are not its business", async () => {
     const s = await setup(); const other = await s.deployment.sign(s.agent.address, [{ payees: [s.shops[0]], limit: toMoney(50), period: 0, start: await chain.now(), end: 2 ** 40 - 1 }]); await s.deployment.pay(s.agent, other, 0, s.shops[0], toMoney(50));
     const fake = { ...s.policy, grant: { ...s.policy.grant, salt: 1n, guardian: owner.address } }; expect((await s.deployment.stop(owner, fake, "0x")).ok).toBe(true); await mine(); // anybody can write a stop of a policy that was never signed
-    const m = watch(s); expect(await m.look()).toEqual([]); expect(m.over).toBeNull(); expect(m.payments).toEqual([]);
+    const m = watch(s); expect(await m.look()).toEqual([]); expect(m.over).toBeNull(); expect(m.count).toBe(0);
   });
   test("a node that leaves payments out is found out", async () => {
     const s = await setup(); const real = connectTo([url], 31337); const m = watch(s, { connect: async () => ({ ...await real(), logs: async () => [] }) }); expect(await m.look()).toEqual([]); await s.pay(0, 30); expect(rulesOf(await m.look())).toEqual([]);
     const a = await m.look(); expect(rulesOf(a)).toEqual(["missing", "stop"]); expect(a[0].says).toContain("“Rent” spent €30 in this period, and the network only showed €0"); const honest = watch(await setup()); await honest.look(); await honest.look(); expect(honest.lost).toBeNull();
+  });
+  test("what was over long before it came is told, and is no reason to stop", async () => {
+    const s = await setup(); await s.pay(0, 2400); await s.pay(1, 180); const later = Math.floor(Date.now() / 1000) + 3 * 86400; const statePath = join(dir, "late.json"); const m = watch(s, { clock: () => later, statePath }); expect(rulesOf(await m.look())).toEqual(["emptied", "emptied"]); expect(m.over).toBeNull();
+    const t = await setup(); const kept = join(dir, "kept.json"); await watch(t, { statePath: kept }).look(); await t.pay(0, 2400); await t.pay(1, 180); const back = watch(t, { clock: () => later, statePath: kept }); await back.look(); expect(back.over).toBe("stopped"); // it was away when it happened, and that is another thing
+  });
+  test("a stop that did not work is tried again by the next one", async () => {
+    const s = await setup({ gas: false }); const statePath = join(dir, "again.json"); await s.pay(0, 2400); await s.pay(1, 180); const m = watch(s, { statePath }); expect(rulesOf(await m.look())).toContain("stop"); expect(m.over).toBeNull(); await provider.send("anvil_setBalance", [s.guardian.address, "0xde0b6b3a7640000"]); const n = watch(s, { statePath }); await n.look(); expect(n.over).toBe("stopped");
   });
   test("a name in the file cannot write to the terminal", async () => { const s = await setup(); const f = JSON.parse(s.text); f.labels[0] = "Rent\u001b[2J\nX"; expect(readWatchFile(JSON.stringify(f)).labels[0]).toBe("Rent [2J X"); });
   test("what the owner does is told too", async () => { const s = await setup(); const m = watch(s); await s.deployment.revoke(s.policy, 1); await s.deployment.approve(s.policy, 0, s.shops[0], toMoney(10)); await s.deployment.revokeAll(); await mine(); const a = await m.look(); expect(a.map((f) => [f.rule, f.severity])).toEqual([["revoked", "low"], ["approved", "informational"], ["revoked", "medium"]]); expect(a[0].says).toBe("Hosting"); expect(m.over).toBe("revoked"); });
@@ -102,3 +109,5 @@ describe("the commands", () => {
     const r = taut(["diff", p(180), p(500)]); expect(r.status).toBe(0); expect(r.stdout).toContain("from €900 to €2,500"); expect(taut(["diff", p(180), p(500), "--max-increase", "1000"]).status).toBe(1); expect(JSON.parse(taut(["diff", p(500), p(180), "--json"]).stdout)).toMatchObject({ increase: -1600, wider: false, passed: true });
   });
 });
+
+test("a flood of small alerts does not push a big one out", () => { const o = new Outbox({ url: "https://x.example", most: 3 }); for (const [i, severity_id] of [1, 4, 3, 3, 3, 3].entries()) o.add({ i, severity_id }); expect(o.waiting.map((e) => e.severity_id)).toEqual([1, 4, 3]); });

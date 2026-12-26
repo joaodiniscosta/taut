@@ -124,11 +124,12 @@ By [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-mode
 | A thief is quick: everything that is open goes in one block | E | Nothing: a monitor acts after it sees | What was open in that period. It saves what opens later |
 | Somebody cuts the line to the network | D | After five minutes without seeing it, the monitor says so by another way. It can use several nodes | Those five minutes |
 | A node leaves payments out | T | What was seen is compared with the sum that the contract keeps | A node that lies about both |
-| The SIEM is down, or slow | D | Stopping comes first. Alerts wait in order and are sent again | A thousand alerts are kept |
+| The SIEM is down, or slow | D | Stopping comes first. Alerts wait and are sent again. When there are too many, the least serious are dropped first | A thousand alerts are kept |
 | Somebody sends false alerts to the SIEM | S | Each alert can be signed with a shared secret (HMAC-SHA256, with the time in it) | A receiver that does not check |
 | The guardian has no ether to stop it | D | The order is signed all the same, and the alert has a link with which anybody can bring it | Somebody has to open it |
 | The key of the guardian leaks from the monitor | S | It can stop and nothing else | The agent is stopped. No money moves |
 | An agent, or somebody who fools it, causes false alarms on purpose | D | Only serious ones stop it, and only if you ask for that | Lost time |
+| The monitor is switched off while the money goes | D | With `--state` it goes through everything it missed, and can still stop. Without it, what is over a day old is only told | Whatever went out in the meantime |
 
 ### The page
 

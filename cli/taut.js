@@ -33,7 +33,7 @@ const HELP = `Taut: spending limits for AI agents. Test networks only.
       --stop <severity>        stop the agent by itself from this severity up: medium, high or critical
       --key <file>             the key of the guardian, which --stop needs
       --rules <rules.json>     change the rules, or turn some of them off
-      --state <file.json>      remember what was already told between two runs
+      --state <file.json>      go on where the last run ended, and miss nothing in between
       --every <seconds>        how often to look (12)
       --heartbeat <minutes>    say now and then that it is still running
       --rpc <url>              another address for the network. It can be given more than once
