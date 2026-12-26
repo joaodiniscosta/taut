@@ -8,7 +8,7 @@ import { scripted } from "./agents/brains";
 import { ATTACKS, CONTROLS, contextOf, genuine, vary, verdictOf } from "./agents/messages";
 import { draftPolicy } from "./agents/policy";
 import { deploy } from "./chain/deployment";
-import { abis, listOf } from "./chain/grant";
+import { abis, domain, listOf } from "./chain/grant";
 import { exposure, robbery, windowAt, worstCase } from "./chain/loss";
 import { PERIODS, euro, toMoney } from "./lib/money";
 import { addressOf } from "./lib/payees";
@@ -169,8 +169,10 @@ export class Session {
   message() {
     if (this.current) return this.policy.grant;
     const { guardian, now } = this.state;
-    return { account: this.deployment?.account ?? null, agent: this.agent?.address ?? null, guardian: guardian.kind === "none" ? ZeroAddress : guardian.kind === "address" && isAddress(guardian.address) ? guardian.address : null, permissions: this.#terms(now).map((t) => ({ ...t, ...(t.payees?.length === 0 ? { payees: [], anyone: false } : listOf(t.payees)) })), epoch: null, salt: null };
+    return { account: this.deployment?.account ?? null, agent: this.agent?.address ?? null, guardian: guardian.kind === "none" ? ZeroAddress : guardian.kind === "address" && isAddress(guardian.address) ? guardian.address : null, permissions: this.#terms(now).map((t) => ({ ...t, start: null, end: null, ...(t.payees?.length === 0 ? { payees: [], anyone: false } : listOf(t.payees)) })), epoch: null, salt: null };
   }
+  /** The other half of what a wallet shows: where the signature is good. It has to be this contract, on this network. */
+  domain() { return this.deployment ? { ...domain(this.chain.chainId, this.deployment.manager) } : null; }
   /** Everything an agent of your own needs to use a policy signed on a test network. It holds the agent's key. */
   agentFile() {
     const { deployment, policy, chain } = this;

@@ -16,7 +16,7 @@ It is not a rare case. Thirteen open models read thirty-five messages from thiev
 
 ## What it does
 
-1. **Policy.** Describe the task in plain language: "Pay the office rent to Norte Estates, up to €2,400 a month." It becomes a table of permissions that you review and sign once. Your wallet shows every payee, limit and date in plain text.
+1. **Policy.** Describe the task in plain language: "Pay the office rent to Norte Estates, up to €2,400 a month." It becomes a table of permissions that you review and sign once. Your wallet shows every payee, limit and date, with no hash in between. Amounts are in millionths and dates in seconds, and the app says next to each what it means.
 2. **Run.** The agent reads its inbox and pays the bills. A contract checks every payment, and the audit log keeps every one, refused or not. It can also buy from APIs that charge for each request, with [x402](https://www.x402.org), and a price is trusted as little as an email.
 3. **Attacks.** Eight known techniques, from changed bank details to instructions hidden in a newsletter. For each one you see whether the agent was fooled, which control stopped the payment and what it cost. With a model of your own, a thief can also insist: it hears why it failed, and tries again. Next to them is what real models do with the same messages.
 4. **Worst case.** The agent's key is stolen and nobody reacts. Taut makes every payment the policy allows and compares the result with the number it had calculated. Then try it with a monitor watching, and see what that saves.

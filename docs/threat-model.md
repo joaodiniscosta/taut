@@ -95,7 +95,7 @@ By [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-mode
 | A signature is used on another account, manager or network | S | EIP-712 domain with the network and the manager, and the account inside the policy | Nothing |
 | A signature is altered into a second valid one | T | Only the lower half of the curve, only 65 bytes | Nothing |
 | A signed policy is changed | T | Every field is part of what is signed | Nothing |
-| The owner signs something else than the page shows | S | The wallet shows every payee, limit and date in plain text, and no hash | An owner who does not look at the wallet |
+| The owner signs something else than the page shows | S | The wallet shows every payee, limit and date, and no hash. The app shows the same fields, the network and the contract too, with what each number means | An owner who does not look at the wallet |
 | A payee calls back in the middle of a payment | E | What was spent is written before the call | Nothing |
 | Storage left by another wallet decides who the owner is (EIP-7702) | E | The owner is kept in a slot of its own (ERC-7201) | A wallet that writes to that same slot on purpose |
 | A policy nobody remembers is still good | E | Policies end on a date, and `revokeAll` ends every one of them, also one signed for a later epoch because a node lied about it: the next epoch cannot be guessed | Whoever builds the block of a `revokeAll` can influence the step, but would need the owner's signature for that exact number |

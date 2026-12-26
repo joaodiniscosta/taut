@@ -170,7 +170,8 @@ test("what is shown before signing is what is signed", async () => {
   expect(draft).toMatchObject({ guardian: null, epoch: null, salt: null }); expect(draft.permissions.map((p) => [p.payees.length, p.anyone])).toEqual([[1, false], [1, false], [1, false]]);
   await s.sign(); const { guardian, epoch, salt, permissions, ...rest } = s.message(); expect(rest).toEqual({ account: draft.account, agent: draft.agent });
   expect(guardian).toBe(s.guard.address); expect([typeof epoch, typeof salt]).toEqual(["bigint", "bigint"]);
-  const terms = (l) => l.map(({ start, end, ...p }) => ({ ...p, days: end - start })); expect(terms(permissions)).toEqual(terms(draft.permissions));
+  const terms = (l) => l.map(({ start, end, ...p }) => p); expect(terms(permissions)).toEqual(terms(draft.permissions));
+  expect(draft.permissions.every((p) => p.start === null && p.end === null)).toBe(true); expect(permissions.every((p) => p.end - p.start === s.state.valid * 86400)).toBe(true); // only decided at that moment
 });
 
 test("the guardian ends a policy in the middle of an attack, and nobody brings it back", async () => {
