@@ -187,3 +187,9 @@ npm run build:tools     # the command, the MCP server and the Action
 ```
 
 Built with React, Vite, three.js, Solidity, Foundry, Halmos, ethers, EthereumJS and the MCP SDK.
+
+## Licence
+
+[AGPL-3.0](LICENSE), by [João Dinis Costa](https://joaodiniscosta.github.io/portfolio/). Use the command, the Action and the MCP server as they are for anything, at work too. If you publish a changed version, or offer one as a service, its code has to be open under the same licence, with my name kept.
+
+Found a vulnerability? See [SECURITY.md](SECURITY.md).

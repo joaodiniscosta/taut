@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: If you use or write about this work, please cite it like this.
+type: software
+title: "Taut: spending limits for AI agents"
+abstract: "A test bench for the spending policies of AI agents: works out the most a policy could cost, and proves it by robbing the account on real contracts."
+authors:
+  - given-names: João
+    family-names: Dinis Costa
+    website: https://joaodiniscosta.github.io/portfolio/
+repository-code: https://github.com/joaodiniscosta/taut
+license: AGPL-3.0-only
+version: 1.2.0
+date-released: 2026-12-26

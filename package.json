@@ -2,6 +2,7 @@
   "name": "taut",
   "private": true,
   "version": "1.2.0",
+  "license": "AGPL-3.0-only",
   "description": "Spending limits for AI agents: sign a policy, see the most it could ever cost you, and prove it by robbing the account.",
   "author": "João Costa",
   "repository": "github:joaodiniscosta/taut",

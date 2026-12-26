@@ -18,6 +18,7 @@ Everything that an [independent adversarial review](audit/REPORT.md) found, and 
 
 - `taut_fetch` only talks to the sellers that you name with `--seller <host>`, and `--seller <host>=0.5` caps the price of one request. **An agent that bought from real APIs needs this option now.**
 - With `--agent`, the MCP server keeps a file next to the agent file with what was paid.
+- **The licence is AGPL-3.0.** Using Taut as it is stays free for everybody. A changed version that is published has to be open too. The contracts said MIT until now.
 - `taut check` and the app say when a permission can pay its whole limit at once.
 - `taut.tgz` has a signed statement of the commit it was built from: `gh attestation verify taut.tgz --repo joaodiniscosta/taut`.
 
