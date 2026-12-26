@@ -43,6 +43,7 @@ export const MUTANTS = [
   ["LimitManager", "maxLoss forgets what was spent", "s.window == first ? s.amount : 0", "0", "P1"],
   ["LimitManager", "maxLoss ignores the threshold", "t.approvalAfter < t.limit ? t.approvalAfter : t.limit", "t.limit"],
   ["LimitManager", "maxLoss ignores the end", "if (until > t.end) until = t.end;", ""],
+  ["Account", "the account goes where money is real", "contract Account is TestNetworksOnly {", "contract Account {"],
   ["Account", "anyone executes", "if (msg.sender != owner()) revert NotAllowed();", "", "P6"],
   ["Account", "anyone is the manager", "if (msg.sender != MANAGER) revert NotAllowed();", "", "P6"],
   ["Account", "any signer", "signer != address(0) && signer == owner()", "signer != address(0)"],

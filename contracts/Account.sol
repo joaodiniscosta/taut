@@ -2,12 +2,13 @@
 pragma solidity ^0.8.28;
 
 import {Signatures} from "./Signatures.sol";
+import {TestNetworksOnly} from "./TestNetworksOnly.sol";
 
 /// @title The account the money stays in
 /// @notice It obeys its owner, and the limit manager. The agent never holds the
 /// money or the key to it. The same code works for an ordinary address that
 /// takes it on with EIP-7702: with nothing in its slot, it owns itself.
-contract Account {
+contract Account is TestNetworksOnly {
     address public immutable MANAGER;
 
     /// The owner lives in a slot of its own (ERC-7201, "taut.account.owner"). An address
