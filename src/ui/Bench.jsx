@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { comeBack } from "../lib/again";
 import { calm as still } from "../lib/calm";
 import { benchReady, isOpen, whenOpen } from "../lib/opening";
 import { euro, fromMoney, periodOf } from "../lib/money";
@@ -60,7 +61,7 @@ export function Bench({ session, state, stage }) {
       const up = () => { if (drag) { drag = null; bench.turn(0, 0); } }; on(c, "pointerup", up); on(c, "pointercancel", up);
       on(c, "webglcontextlost", (e) => { e.preventDefault(); setFlat(true); });
       if (inspect) window.__bench = bench;
-    }).catch((error) => { console.warn("The bench could not be drawn", error); if (!gone) { setFlat(true); benchReady(); } });
+    }).catch((error) => { if (comeBack(error, isOpen())) return; console.warn("The bench could not be drawn", error); if (!gone) { setFlat(true); benchReady(); } });
     return () => { gone = true; undo.forEach((f) => f()); bench?.close(); stage.bench = null; };
   }, [stage]);
   useEffect(() => { stage.bench?.set(rows, Boolean(robbery && !robbery.done)); }, [rows, stage, ready]); // eslint-disable-line react-hooks/exhaustive-deps

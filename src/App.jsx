@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toTop, useLeaving } from "./lib/leave";
+import { comeBack } from "./lib/again";
 import { calm } from "./lib/calm";
 import { isOpen, watch, whenOpen } from "./lib/opening";
 import { euro } from "./lib/money";
@@ -34,7 +35,7 @@ export function App() {
   const { session, stage } = useMemo(() => { const st = makeStage(); return { stage: st, session: new Session({ bench: st }) }; }, []);
   const state = useSyncExternalStore(session.subscribe, session.get);
   const main = useRef(null); const first = useRef(true); const mark = useRef(null);
-  useEffect(() => { if (!session.opened) { session.opened = true; session.open().catch((error) => { console.error(error); session.set({ problem: "The chain inside this page could not start. Try another browser." }); }); } if (inspect) window.__session = session; }, [session]);
+  useEffect(() => { if (!session.opened) { session.opened = true; session.open().catch((error) => { if (comeBack(error, isOpen())) return; console.error(error); session.set({ problem: "The chain inside this page could not start. Try another browser." }); }); } if (inspect) window.__session = session; }, [session]);
   useEffect(() => { if (first.current) { first.current = false; return; } scrollTo({ top: 0 }); document.querySelector(".bar [aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" }); main.current?.focus({ preventScroll: true }); }, [state.step]);
   useEffect(() => { let stop = () => {}; const off = whenOpen(() => { stop = watch(main.current); }); return () => { off(); stop(); }; }, []);
   useLayoutEffect(() => { // the mark under the steps goes from one to the next

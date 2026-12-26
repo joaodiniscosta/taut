@@ -1,6 +1,7 @@
 // How the page opens. While it loads, a steel cable hangs across the screen under the name. When the page is ready the cable
 // is pulled taut, and it stays: it is the line that the bench stands on. The name goes to its place in the bar, and the work is
 // drawn under the line, from left to right, as on a drawing board.
+import { letters as fetchLetters } from "./again";
 import { calm } from "./calm";
 
 const root = typeof document === "undefined" ? null : document.documentElement;
@@ -37,7 +38,7 @@ export async function open() {
     if (!el) { here(); end(); return; }
     // On a computer everything is there at once, and the cable would be gone before anybody saw it.
     const seen = () => strands[0].getAnimations?.()[0]?.currentTime ?? 1e9;
-    await Promise.all([Promise.race([document.fonts.load('640 40px "Saira Variable"').catch(() => {}), wait(900)]), Promise.race([bench, wait(2600)])]);
+    await Promise.all([Promise.race([fetchLetters(), wait(1300)]), Promise.race([bench, wait(2600)])]);
     await wait((matchMedia("(pointer: fine)").matches ? 950 : 500) - seen());
     if (document.visibilityState === "hidden") await new Promise((r) => { document.addEventListener("visibilitychange", r, { once: true }); });
     if (calm()) { el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: "forwards" }); await wait(240); here(); await wait(700); end(el); return; }
