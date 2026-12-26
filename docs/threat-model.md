@@ -123,7 +123,7 @@ By [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-mode
 | A thief knows the rules and stays below them | E | Nothing in the monitor. The contract still holds | Up to the number. In the tests, a patient thief took 98% of it without an alert |
 | A thief is quick: everything that is open goes in one block | E | Nothing: a monitor acts after it sees | What was open in that period. It saves what opens later |
 | Somebody cuts the line to the network | D | After five minutes without seeing it, the monitor says so by another way. It can use several nodes | Those five minutes |
-| A node leaves payments out | T | What was seen is compared with the sum that the contract keeps | A node that lies about both |
+| A node leaves payments out, or makes up the end of the policy | T | What was seen is compared with what the contract keeps: the sum of each period, and whether the policy is over | A node that lies about both. Several `--rpc` are used one after another when one fails, and are not compared |
 | The SIEM is down, or slow | D | Stopping comes first. Alerts wait and are sent again. When there are too many, the least serious are dropped first | A thousand alerts are kept |
 | Somebody sends false alerts to the SIEM | S | Each alert can be signed with a shared secret (HMAC-SHA256, with the time in it) | A receiver that does not check |
 | The guardian has no ether to stop it | D | The order is signed all the same, and the alert has a link with which anybody can bring it | Somebody has to open it |

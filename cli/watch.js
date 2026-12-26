@@ -75,6 +75,13 @@ export class Monitor {
     return out;
   }
 
+  /** Whether the policy is really over. One log is not enough to stop watching: the contract is asked too. */
+  async #ended(logs) {
+    if (!logs.some((l) => l.topics[0] === topic("Stopped") || l.topics[0] === topic("EverythingRevoked"))) return false;
+    const { manager, grant, digest } = this.file; const deployment = new Deployment(this.chain, null, { manager, account: grant.account });
+    return await deployment.read("LimitManager", manager, "stopped", [grant.account, digest]) || await deployment.read("LimitManager", manager, "epochs", [grant.account]) !== grant.epoch;
+  }
+
   /** A node can answer and still leave things out. The contract keeps the sum of each period, so the two have to agree. */
   async #missing() {
     const { grant, labels } = this.file; const now = await this.chain.now(); const deployment = new Deployment(this.chain, null, { manager: this.file.manager, account: grant.account }); const states = await deployment.statesOf({ grant, digest: this.file.digest });
@@ -91,10 +98,12 @@ export class Monitor {
     if (head >= this.at) {
       // Everything is fetched before anything is judged, so that a connection that breaks half-way leaves nothing counted twice.
       const logs = await this.#logs(this.at, head); const times = new Map(); for (const { blockNumber: n } of logs) if (!times.has(n)) times.set(n, await this.chain.timeOf(n));
+      const ended = await this.#ended(logs);
       for (const log of logs) {
         const e = events.parseLog(log); if (e.name !== "EverythingRevoked" && e.args.policy !== this.file.digest) continue; // other policies of the same account, or made-up ones
         const time = times.get(log.blockNumber); const id = `${log.transactionHash}-${log.index}`; const base = { uid: `${e.name}:${id}`, time, data: { transaction: log.transactionHash } };
         if (e.name === "Paid") { this.count += 1; for (const f of this.watcher.see({ id, time, index: Number(e.args.index), payee: e.args.payee, amount: e.args.amount, hash: log.transactionHash })) { add({ ...f, payment: { ...f.payment, to: this.file.names.get(f.payment.payee) ?? null } }); this.#blame(f); } } else if (e.name === "PaymentApproved") add({ ...base, rule: "approved", severity: "informational", title: "The owner approved a payment", says: `${euro(e.args.amount)} to ${this.nameOf(e.args.payee)}, under “${this.file.labels[Number(e.args.index)]}”.` });
+        else if ((e.name === "Stopped" || (e.name === "EverythingRevoked" && e.args.epoch > this.file.grant.epoch)) && !ended) add({ ...base, uid: `forged:${id}`, rule: "forged", severity: "high", title: "The node says that the policy ended, and the contract says that it did not", says: "The monitor goes on watching. The node may be hiding something. Try another one with --rpc." });
         else if (e.name === "Stopped") { this.over ??= "stopped"; add({ ...base, rule: "stopped", severity: "high", activity: "close", title: "The policy was stopped", says: "The agent cannot pay anything more with this policy. It cannot be undone." }); } else if (e.name === "EverythingRevoked") { if (e.args.epoch > this.file.grant.epoch) { this.over ??= "revoked"; add({ ...base, rule: "revoked", severity: "medium", activity: "close", title: "The owner revoked every policy", says: "The agent cannot pay anything more with this policy." }); } } else add({ ...base, rule: e.name.toLowerCase(), severity: "low", title: e.name === "Revoked" ? "The owner revoked a permission" : "The owner restored a permission", says: this.file.labels.filter((_, i) => e.args.which & (1n << BigInt(i))).join(", ") || "None of this policy" });
       }
       this.at = head + 1;
