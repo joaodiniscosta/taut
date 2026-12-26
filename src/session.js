@@ -179,10 +179,10 @@ export class Session {
   /** What a monitor needs to watch this policy. None of it is secret either: the key of the guardian goes to it by another way. */
   watchFile() {
     const { grant } = this.policy;
-    return `${JSON.stringify({ taut: 1, kind: "watch", chainId: this.chain.chainId, manager: this.deployment.manager, block: this.signedAtBlock, grant, labels: this.state.permissions.map((p) => p.label), names: this.state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle])) }, big, 2)}\n`;
+    return `${JSON.stringify({ taut: 1, kind: "watch", chainId: this.chain.chainId, manager: this.deployment.manager, block: this.signedAtBlock, grant, signed: this.policy.signature, labels: this.state.permissions.map((p) => p.label), names: this.state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle])) }, big, 2)}\n`;
   }
   /** What a guardian needs to stop the policy from another place. None of it is secret. */
-  stopRequest() { return { chainId: this.chain.chainId, manager: this.deployment.manager, grant: this.policy.grant }; }
+  stopRequest() { return { chainId: this.chain.chainId, manager: this.deployment.manager, grant: this.policy.grant, signed: this.policy.signature }; }
 
   get current() { return this.state.signed && !this.state.changed; }
   /** The day the number is counted up to. It is fixed when the policy is signed, so that the number can only go down until then. */

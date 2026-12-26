@@ -17,7 +17,8 @@ export function readLink(hash) {
     if (!NETWORKS[r.chainId] || !Array.isArray(g.permissions) || !g.permissions.length || g.permissions.length > 8) throw new Error();
     const permissions = g.permissions.map((p) => { if (typeof p.anyone !== "boolean" || !Array.isArray(p.payees) || p.payees.length > 64) throw new Error(); return { token: address(p.token), payees: p.payees.map(address), anyone: p.anyone, limit: number(p.limit, 128), perPayment: number(p.perPayment, 128), approvalAfter: number(p.approvalAfter, 128), period: Number(number(p.period, 40)), start: Number(number(p.start, 40)), end: Number(number(p.end, 40)) }; });
     const grant = { account: address(g.account), agent: address(g.agent), guardian: address(g.guardian), permissions, epoch: number(g.epoch, 256), salt: number(g.salt, 256) }; const manager = address(r.manager);
-    if (r.signature !== undefined && !/^0x[0-9a-f]{130}$/i.test(r.signature)) throw new Error();
-    return { chainId: r.chainId, manager, grant, digest: digestOf(r.chainId, manager, grant), signature: r.signature };
+    // `signature` is of whoever stops the policy, and `signed` is the owner's under the policy itself: it shows that the policy is real.
+    for (const s of [r.signature, r.signed]) if (s !== undefined && !/^0x[0-9a-f]{130}$/i.test(s)) throw new Error();
+    return { chainId: r.chainId, manager, grant, digest: digestOf(r.chainId, manager, grant), signature: r.signature, signed: r.signed };
   } catch { return { broken: true }; }
 }

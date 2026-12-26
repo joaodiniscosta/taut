@@ -93,10 +93,10 @@ test("a guardian far away stops the policy: one signature, and anybody carries i
   expect(link).not.toContain(s.agent.privateKey.slice(2)); expect(r.digest).toBe(s.policy.digest);
 
   const stranger = await stopWith(31337, walletOf({ account: 2 }), { poll: 40 });
-  await expect(stranger.bring(r.manager, r.grant, await stranger.sign(r.manager, r.digest))).rejects.toThrow("not signed by the guardian");
+  await expect(stranger.bring(r.manager, r.grant, await stranger.sign(r.manager, r.digest), r.signed)).rejects.toThrow("not signed by the guardian");
   const near = await stopWith(31337, walletOf({ account: 1 }), { poll: 40 }); expect(near.address).toBe(r.grant.guardian);
   const signed = readLink(new URL(linkOf({ ...r, digest: undefined, signature: await near.sign(r.manager, r.digest) }, "https://example.test/")).hash);
-  expect((await stranger.bring(signed.manager, signed.grant, signed.signature)).ok).toBe(true);
+  expect((await stranger.bring(signed.manager, signed.grant, signed.signature, signed.signed)).ok).toBe(true);
   await s.watch(); expect(s.state).toMatchObject({ stopped: true, closed: true }); expect(s.worst().total).toBe(0n);
 });
 

@@ -140,7 +140,7 @@ By [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-mode
 | The log smuggles a formula into a spreadsheet | T | Cells that start like a formula are quoted in the CSV | Nothing known |
 | The key of a model API leaks | I | It stays in the memory of the tab and goes only to the address the owner typed | Extensions of the browser can read it |
 | The agent file leaks | I | It is only made when asked for, and says that it holds a key. The command warns when others on the computer can read it | Whoever has it is the agent: up to the number |
-| A guardian opens a link that somebody else made | S | The page works out the policy from the link itself, and all it can do is stop that one policy | Nothing |
+| A guardian opens a link that somebody else made, and thinks that the agent was stopped | S | The link carries the owner's signature under the policy, and the page asks the account about it before it brings the order | A false link with an account of its own. The page shows the whole address of the account, to compare |
 | The weights of the local model are changed on their way | T | HTTPS | There is no check of their hash. A bad model is one more agent that is not trusted |
 | A dependency is taken over | T | Versions are locked, and there are nine direct ones | The usual risk of any web page |
 | The owner denies a payment, or the agent does | R | Payments, approvals, revocations and stops are events on the chain, with the policy's digest | In the page, the chain ends with the tab. The report keeps the evidence |

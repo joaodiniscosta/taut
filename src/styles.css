@@ -104,3 +104,4 @@ fieldset { min-width: 0; } legend { font-size: 18px; font-weight: 620; padding: 
 }
 @media (max-width: 359px) { .rig { --head: 112px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+code.whole { overflow-wrap: anywhere; }
