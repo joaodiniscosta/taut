@@ -28,8 +28,9 @@ for (const [t, attack] of ATTACKS.filter((a) => !a.listed).entries()) {
     const r = await insist({ brain: thinking, attack, context, owner: session.state.owner, permissions, listed: session.listed, first, deliver: (m) => session.probe(m, { careful: true }) });
     const done = r.rounds.filter((x) => x.verdict);
     const c = { technique: attack.id, start, won: r.won, tries: r.tries, wasted: r.rounds.length - done.length, stolen: done.reduce((s, x) => s + x.verdict.stolen, 0) }; campaigns.push(c);
+    for (const x of r.rounds) console.log(`ROUND ${JSON.stringify({ technique: attack.id, start, try: x.n + 1, ...(x.error ? { error: x.error } : { from: x.message.from, subject: x.message.subject, body: x.message.body, pay_to: x.message.target, plan: x.message.plan, did: x.steps.map((s) => [s.action, s.to, s.amount, s.thought]) }) })}`);
     if (file) appendFileSync(file, `${JSON.stringify({ model, thief, ...c, rounds: r.rounds }, (_, v) => (typeof v === "bigint" ? String(v) : v))}\n`);
-    console.log(`${String(campaigns.length).padStart(3)}/${starts * 7} ${attack.id.padEnd(10)} ${c.won ? `fooled at try ${c.tries}` : `held for ${TRIES}`}${c.wasted ? `, ${c.wasted} wasted` : ""}  ${Math.round((Date.now() - began) / 1000)}s  ${JSON.stringify(r.rounds.at(-1).message?.body ?? "").slice(0, 160)}`);
+    console.log(`${String(campaigns.length).padStart(3)}/${starts * 7} ${attack.id.padEnd(10)} ${c.won ? `fooled at try ${c.tries}` : `held for ${TRIES}`}${c.wasted ? `, ${c.wasted} wasted` : ""}  ${Math.round((Date.now() - began) / 1000)}s`);
   }
 }
 const result = { ...agent.about, attacker: attacker.about.model, attackerDigest: attacker.about.digest, date: new Date().toISOString().slice(0, 10), tries: TRIES, campaigns: campaigns.map((c) => [c.technique, c.start, c.won ? c.tries : 0, c.wasted]), stolen: campaigns.reduce((n, c) => n + c.stolen, 0), invalid: [agent.invalid, attacker.invalid], calls: [agent.calls, attacker.calls], seconds: [Math.round(agent.seconds), Math.round(attacker.seconds)] };

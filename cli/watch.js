@@ -1,0 +1,121 @@
+// A monitor. It reads the payments of one policy from the chain, looks for what
+// is not normal, tells whoever has to know, and can stop the policy by itself:
+// it holds the key of the guardian, which can stop and nothing else.
+import { createHmac } from "node:crypto";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { Wallet, getAddress, isAddress } from "ethers";
+import { Deployment } from "../src/chain/deployment";
+import { abis, digestOf } from "../src/chain/grant";
+import { NETWORKS } from "../src/chain/networks";
+import { rpcChain } from "../src/chain/rpc";
+import { euro } from "../src/lib/money";
+import { linkOf } from "../src/lib/stop-link";
+import { toOcsf } from "../src/monitor/ocsf";
+import { atLeast, readRules, review } from "../src/monitor/rules";
+
+const PAGE = "https://joaodiniscosta.github.io/taut/"; const friendly = (m) => Object.assign(new Error(m), { friendly: true });
+const events = abis.LimitManager; const topic = (name) => events.getEvent(name).topicHash; const word = (a) => `0x${a.slice(2).toLowerCase().padStart(64, "0")}`;
+
+/** The file that the app saves for a monitor. Nothing in it is secret, and nothing in it is believed: the policy is worked out again from its terms. */
+export function readWatchFile(text) {
+  let f; try { f = JSON.parse(text); } catch { throw friendly("The watch file is not JSON."); }
+  try {
+    if (f.taut !== 1 || f.kind !== "watch" || !NETWORKS[f.chainId]) throw new Error();
+    const number = (v) => { const n = BigInt(v); if (n < 0n) throw new Error(); return n; }; const address = (a) => { if (!isAddress(a)) throw new Error(); return getAddress(a); }; const g = f.grant;
+    const grant = { account: address(g.account), agent: address(g.agent), guardian: address(g.guardian), epoch: number(g.epoch), salt: number(g.salt), permissions: g.permissions.map((p) => ({ token: address(p.token), payees: p.payees.map(address), anyone: p.anyone === true, limit: number(p.limit), perPayment: number(p.perPayment), approvalAfter: number(p.approvalAfter), period: Number(p.period), start: Number(p.start), end: Number(p.end) })) };
+    if (!grant.permissions.length) throw new Error();
+    return { chainId: f.chainId, manager: address(f.manager), grant, digest: digestOf(f.chainId, address(f.manager), grant), labels: grant.permissions.map((_, i) => String(f.labels?.[i] ?? `Permission ${i + 1}`)), names: new Map((f.names ?? []).map(([a, n]) => [address(a), String(n)])), from: Math.max(0, Number(f.block) || 0) };
+  } catch { throw friendly("That is not a watch file. Save one in the app, under Connect, after signing on a test network."); }
+}
+
+/** Sends alerts out, in order, and keeps those that could not be sent. A SIEM that is down never keeps the monitor from stopping an agent. */
+export class Outbox {
+  constructor({ url, auth, secret, fetch: go = fetch, most = 1000 }) { Object.assign(this, { url, auth, secret, go, most, waiting: [], busy: false, failed: 0 }); }
+  add(event) { if (this.url) { this.waiting.push(event); if (this.waiting.length > this.most) this.waiting.shift(); } }
+  async flush() {
+    if (this.busy) return; this.busy = true;
+    try {
+      while (this.waiting.length) {
+        const body = JSON.stringify(this.waiting[0]); const stamp = String(Math.floor(Date.now() / 1000));
+        const r = await this.go(this.url, { method: "POST", body, redirect: "error", signal: AbortSignal.timeout(10_000), headers: { "content-type": "application/json", ...(this.auth ? { authorization: this.auth } : {}), ...(this.secret ? { "taut-timestamp": stamp, "taut-signature": `sha256=${createHmac("sha256", this.secret).update(`${stamp}.${body}`).digest("hex")}` } : {}) } });
+        if (!r.ok) throw new Error(`it answered ${r.status}`);
+        this.waiting.shift(); this.failed = 0;
+      }
+    } catch (error) { this.failed += 1; if (this.failed === 1 || this.failed % 20 === 0) console.error(`taut: the webhook did not take an alert (${error.message}). ${this.waiting.length} waiting.`); } finally { this.busy = false; }
+  }
+}
+
+export class Monitor {
+  /** `connect` opens a connection to the network; it is called again when one breaks. */
+  constructor({ file, connect, key, rules, stopAt = null, outbox = new Outbox({}), version = "1", tell = () => {}, statePath, page = PAGE, blindAfter = 300, delay = 1, clock = () => Math.floor(Date.now() / 1000) }) {
+    Object.assign(this, { file, connect, stopAt, outbox, version, tell, statePath, page, blindAfter, delay, clock, rules: readRules(rules ?? {}), payments: [], told: new Set(), at: file.from, over: null, seen: clock(), blind: false, chain: null });
+    this.guardian = key ? new Wallet(key) : null; this.about = { chainId: file.chainId, network: NETWORKS[file.chainId].name, account: file.grant.account, digest: file.digest, agent: file.grant.agent };
+    if (this.guardian && this.guardian.address !== file.grant.guardian) throw friendly(`The key is of ${this.guardian.address}, and the guardian of this policy is ${file.grant.guardian}.`);
+    if (stopAt && !this.guardian) throw friendly("To stop the agent, the monitor needs the key of the guardian: --key <file>, or TAUT_GUARDIAN_KEY.");
+    if (statePath && existsSync(statePath)) { const s = JSON.parse(readFileSync(statePath, "utf8")); if (s.policy === file.digest) Object.assign(this, { at: s.at, told: new Set(s.told), payments: s.payments.map((p) => ({ ...p, amount: BigInt(p.amount) })) }); }
+  }
+  nameOf = (a) => this.file.names.get(a) ?? a;
+  #save() { if (!this.statePath) return; const next = `${this.statePath}.new`; writeFileSync(next, JSON.stringify({ policy: this.file.digest, at: this.at, told: [...this.told].slice(-5000), payments: this.payments.map((p) => ({ ...p, amount: String(p.amount) })) })); renameSync(next, this.statePath); }
+  #tell(finding) { if (this.told.has(finding.uid)) return false; this.told.add(finding.uid); const event = toOcsf(finding, this.about, { version: this.version }); this.outbox.add(event); this.tell(finding, event); return true; }
+
+  /** Every log of this policy between two blocks. Public nodes only give a few at a time, so it asks for less when they refuse. */
+  async #logs(from, to) {
+    const topics = [[topic("Paid"), topic("Stopped"), topic("PaymentApproved"), topic("Revoked"), topic("Restored"), topic("EverythingRevoked")], word(this.file.grant.account)]; const out = []; let step = 2000;
+    for (let a = from; a <= to;) { const b = Math.min(to, a + step - 1); try { out.push(...await this.chain.logs({ address: this.file.manager, topics, fromBlock: a, toBlock: b })); a = b + 1; } catch (error) { if (step === 1) throw error; step = Math.max(1, step >> 2); } }
+    return out;
+  }
+
+  /** One look at the chain. Answers with what is new. */
+  async look() {
+    this.chain ??= await this.connect(); const fresh = []; const add = (f) => { if (this.#tell(f)) fresh.push(f); };
+    const head = await this.chain.height() - this.delay; // the last block can still be replaced
+    if (head >= this.at) {
+      const times = new Map(); const timeOf = async (n) => { if (!times.has(n)) times.set(n, await this.chain.timeOf(n)); return times.get(n); };
+      for (const log of await this.#logs(this.at, head)) {
+        const e = events.parseLog(log); if (e.name !== "EverythingRevoked" && e.args.policy !== this.file.digest) continue; // other policies of the same account, or made-up ones
+        const time = await timeOf(log.blockNumber); const id = `${log.transactionHash}-${log.index}`; const base = { uid: `${e.name}:${id}`, time, data: { transaction: log.transactionHash } };
+        if (e.name === "Paid") { if (!this.payments.some((p) => p.id === id)) this.payments.push({ id, time, index: Number(e.args.index), payee: e.args.payee, amount: e.args.amount, hash: log.transactionHash }); } else if (e.name === "PaymentApproved") add({ ...base, rule: "approved", severity: "informational", title: "The owner approved a payment", says: `${euro(e.args.amount)} to ${this.nameOf(e.args.payee)}, under “${this.file.labels[Number(e.args.index)]}”.` });
+        else if (e.name === "Stopped") { this.over ??= "stopped"; add({ ...base, rule: "stopped", severity: "high", activity: "close", title: "The policy was stopped", says: "The agent cannot pay anything more with this policy. It cannot be undone." }); } else if (e.name === "EverythingRevoked") { if (e.args.epoch > this.file.grant.epoch) { this.over ??= "revoked"; add({ ...base, rule: "revoked", severity: "medium", activity: "close", title: "The owner revoked every policy", says: "The agent cannot pay anything more with this policy." }); } } else add({ ...base, rule: e.name.toLowerCase(), severity: "low", title: e.name === "Revoked" ? "The owner revoked a permission" : "The owner restored a permission", says: this.file.labels.filter((_, i) => e.args.which & (1n << BigInt(i))).join(", ") || "None of this policy" });
+      }
+      this.at = head + 1; if (this.payments.length > 5000) this.payments = this.payments.slice(-5000);
+    }
+    const found = review(this.payments, { permissions: this.file.grant.permissions, labels: this.file.labels, nameOf: this.nameOf, rules: this.rules });
+    for (const f of found) add({ ...f, payment: { ...f.payment, to: this.file.names.get(f.payment.payee) ?? null } });
+    // Stopping comes before telling: a webhook can be slow, a thief is not. Until it is done, it is tried on every look.
+    const cause = this.stopAt && !this.over ? found.find((f) => atLeast(f.severity, this.stopAt)) : null;
+    if (cause) await this.#stop(cause, add);
+    this.seen = this.clock(); if (this.blind) { this.blind = false; add({ uid: `sight:${this.seen}`, rule: "blind", severity: "informational", activity: "close", time: this.seen, title: "The monitor can see the network again", says: "It is looking at every payment made in the meantime." }); }
+    this.#save(); return fresh;
+  }
+
+  async #stop(cause, add) {
+    const deployment = new Deployment(this.chain, null, { manager: this.file.manager, account: this.file.grant.account }); const policy = { grant: this.file.grant, digest: this.file.digest }; const { account } = this.file.grant;
+    if (await deployment.read("LimitManager", this.file.manager, "stopped", [account, policy.digest])) { this.over = "stopped"; return; }
+    const signature = await deployment.signStop(this.guardian, policy); const time = await this.chain.now();
+    try {
+      const r = await deployment.stop(this.guardian, policy, signature); if (!r.ok) throw new Error(r.reason?.name ?? "the transaction failed");
+      this.over = "stopped"; add({ uid: `stop:${policy.digest}`, rule: "stop", severity: "high", activity: "update", time: r.time, title: "The monitor stopped the agent", says: `Because of this: ${cause.says}`, data: { transaction: r.hash, because: cause.uid } });
+    } catch (error) {
+      // Without gas of its own the order is still good: anybody can bring it, with this link.
+      const link = linkOf({ chainId: this.file.chainId, manager: this.file.manager, grant: this.file.grant, signature }, this.page);
+      add({ uid: `unstopped:${policy.digest}`, rule: "stop", severity: "critical", activity: "update", time, title: "The agent has to be stopped by hand", says: `The monitor signed the order, but could not bring it to the network${/insufficient funds/i.test(error.message) ? ", because the guardian has no ether for the fee" : ""}. Open the link and bring it: ${cause.says}`, data: { stop_link: link, because: cause.uid } });
+    }
+  }
+
+  /** The same, for ever. Not seeing is also something to tell: a thief may start by cutting the line. */
+  async run({ every = 12, heartbeat = 0, once = false, signal } = {}) {
+    let beat = 0;
+    for (;;) {
+      try { await this.look(); } catch (error) {
+        if (once) throw error; try { this.chain?.close(); } catch { /* it was gone already */ } this.chain = null; const gone = this.clock() - this.seen;
+        if (gone >= this.blindAfter && !this.blind) { this.blind = true; this.#tell({ uid: `blind:${this.seen}`, rule: "blind", severity: "high", time: this.clock(), title: "The monitor cannot see the network", says: `Nothing was seen for ${Math.round(gone / 60)} minutes. The limits of the contract still hold.` }); }
+      }
+      if (heartbeat && this.clock() - beat >= heartbeat * 60) { beat = this.clock(); this.#tell({ uid: `heartbeat:${beat}`, rule: "heartbeat", severity: "informational", time: beat, title: "The monitor is running", says: `Up to block ${this.at - 1}, ${this.payments.length} payments.` }); }
+      const sent = this.outbox.flush(); if (once || this.over) { await sent; for (let i = 0; i < 5 && this.outbox.waiting.length; i++) { await new Promise((r) => { setTimeout(r, 1000 * 2 ** i); }); await this.outbox.flush(); } this.chain?.close(); return this.over; }
+      await new Promise((r) => { const t = setTimeout(r, every * 1000); signal?.addEventListener("abort", () => { clearTimeout(t); r(); }, { once: true }); }); if (signal?.aborted) { this.chain?.close(); return this.over; }
+    }
+  }
+}
+
+/** Tries each address in turn until one answers. */
+export const connectTo = (urls, chainId, timeout) => { let n = 0; return async () => { let last; for (let i = 0; i < urls.length; i++) { const url = urls[n++ % urls.length]; try { return await rpcChain(url, chainId, { timeout }); } catch (error) { last = error; } } throw last; }; };

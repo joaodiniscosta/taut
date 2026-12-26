@@ -23,6 +23,18 @@ inputs:
   require-guardian:
     description: Whether every policy needs a guardian who can stop it.
     default: "false"
+  compare:
+    description: On a pull request, whether to compare each policy with the one before the change.
+    default: "true"
+  max-increase:
+    description: The most that a change may add to the worst case of a policy, in euros. Empty means no limit.
+    default: ""
+  comment:
+    description: Whether to write the comparison as a comment on the pull request. The job needs the permission "pull-requests: write".
+    default: "false"
+  github-token:
+    description: The token used to read the policy before the change, and to comment.
+    default: ${{ github.token }}
   reports:
     description: A folder for one HTML report for each policy. Empty means no reports.
     default: ""
@@ -31,6 +43,8 @@ outputs:
     description: Whether every policy passed.
   max-loss:
     description: The highest worst case among the policies, in euros.
+  max-increase:
+    description: The largest increase of a worst case in a pull request, in euros. Empty when nothing was compared.
 runs:
   using: node24
   main: action/dist/index.mjs

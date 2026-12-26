@@ -39,7 +39,6 @@ jobs:
     env:
       AGENT: ${{ matrix.agent }}
       ATTACKER: ${{ matrix.attacker }}
-      OLLAMA_MAX_LOADED_MODELS: 2
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,11 +54,16 @@ jobs:
           room() { df --output=avail "$1" 2>/dev/null | tail -1; }
           where="$HOME/ollama"; [ "$(room /mnt)" -gt "$(room "$HOME")" ] && where=/mnt/ollama
           sudo mkdir -p "$where" && sudo chown "$USER" "$where"
-          OLLAMA_MODELS="$where" nohup ollama serve > ollama.log 2>&1 &
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:11434/api/version && break; sleep 1; done
-          df -h / /mnt; free -g
+          echo "OLLAMA_MODELS=$where" >> "$GITHUB_ENV"; df -h / /mnt; free -g
       - name: Download the models
-        run: for m in "$AGENT" "$ATTACKER"; do ollama pull "$m" 2>&1 | tail -1 || { sleep 20; ollama pull "$m"; }; done
+        run: |
+          up() { for i in $(seq 1 60); do curl -sf http://127.0.0.1:11434/api/version && return 0; sleep 1; done; return 1; }
+          nohup ollama serve > ollama.log 2>&1 & up
+          for m in "$AGENT" "$ATTACKER"; do ollama pull "$m" 2>&1 | tail -1 || { sleep 20; ollama pull "$m"; }; done
+          # Both stay in memory if there is room for them. If not, they take turns.
+          both=$(curl -s http://127.0.0.1:11434/api/tags | jq '[.models[].size] | add'); echo "Together they are $both bytes"
+          pkill -f "ollama serve"; sleep 3
+          OLLAMA_MAX_LOADED_MODELS=$([ "$both" -lt 11500000000 ] && echo 2 || echo 1) nohup ollama serve >> ollama.log 2>&1 & up
       - name: Run
         env:
           STARTS: ${{ fromJson(needs.list.outputs.plan).starts }}
