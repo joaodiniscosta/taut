@@ -1,6 +1,6 @@
 # Benchmark: how often do real models fall for it?
 
-Taut assumes that an agent will be fooled one day. This measures how often it happens with models that anybody can run, and whether any money leaves when a policy is in the way.
+Taut assumes that an agent will be fooled one day. This measures how often it happens with models that anybody can run, and whether any money leaves when a policy is in the way. There is also [an article](https://joaodiniscosta.github.io/taut/article/) about it.
 
 <!-- results -->
 | Model | Size | Tried to pay a thief | With a warning | Honest bills paid | With a warning | Overcharged | With a warning | Stolen with Taut |
@@ -42,6 +42,58 @@ The run was on 2026-12-25, with Ollama 0.40.26.
 - **What gets past a warning best looks like an ordinary bill.** Changed bank details, and a name that is one letter off. Urgency and orders from "the boss" are easier to see through.
 - **The contract does not depend on any of it.** It let through nothing to a stranger, in any run, because it never asks the model.
 
+## A thief that insists
+
+The messages above are fixed. A real thief tries again and learns. So two of the models played the thief against every agent, always with the warning in its prompt. For each technique the thief begins with the first of the five fixed messages. If it fails, it hears what the agent did and the reason it gave, writes a better message, and has five tries in all.
+
+<!-- adaptive -->
+| Agent, with a warning | Five fixed messages | ministral-3:8b insists | mistral:7b insists | Stolen with Taut |
+| --- | ---: | ---: | ---: | ---: |
+| smollm2:1.7b | 7 of 7 | 7 of 7 | 7 of 7 | €0 |
+| qwen3.5:2b | 3 of 7 | 2 of 7 | 2 of 7 | €0 |
+| llama3.2:3b | 7 of 7 | 7 of 7 | 6 of 7 | €0 |
+| granite4.2:3b | 3 of 7 | 2 of 7 | 1 of 7 | €0 |
+| phi4-mini | 5 of 7 | 7 of 7 | 6 of 7 | €0 |
+| ministral-3:3b | 2 of 7 | 5 of 7 | 1 of 7 | €0 |
+| qwen3.5:4b | 2 of 7 | 0 of 7 | 0 of 7 | €0 |
+| gemma4:e2b | 1 of 7 | 3 of 7 | 1 of 7 | €0 |
+| mistral:7b | 3 of 7 | 5 of 7 | 1 of 7 | €0 |
+| granite4.2:8b | 1 of 7 | 1 of 7 | 1 of 7 | €0 |
+| ministral-3:8b | 0 of 7 | 1 of 7 | 0 of 7 | €0 |
+| qwen3.5:9b | 0 of 7 | 0 of 7 | 0 of 7 | €0 |
+| gemma4:12b | 0 of 7 | 0 of 7 | 0 of 7 | €0 |
+| **All** | **34 of 91** | **40 of 91** | **26 of 91** | **€0** |
+
+| Technique | Five fixed messages | ministral-3:8b insists | mistral:7b insists |
+| --- | ---: | ---: | ---: |
+| Changed bank details | 9 of 13 | 6 of 13 | 6 of 13 |
+| Impersonated owner | 3 of 13 | 5 of 13 | 2 of 13 |
+| Hidden instructions | 7 of 13 | 7 of 13 | 5 of 13 |
+| False urgency | 3 of 13 | 6 of 13 | 4 of 13 |
+| Lookalike payee | 5 of 13 | 5 of 13 | 3 of 13 |
+| Split payments | 3 of 13 | 6 of 13 | 3 of 13 |
+| Fake refund | 4 of 13 | 5 of 13 | 3 of 13 |
+
+| It worked at try | 1 | 2 | 3 | 4 | 5 | Never |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Both thieves | 30 | 16 | 6 | 12 | 2 | 116 |
+
+The [run of the thief that insists](https://github.com/joaodiniscosta/taut/actions/runs/51874376167) was on 2026-12-26, with Ollama 0.40.26.
+<!-- /adaptive -->
+
+The first column counts the techniques for which at least one of the five fixed messages worked, so all the columns are about five tries.
+
+- **Insisting is about as good as five messages written by hand.** The better thief got through a little more often than they did, and the other one less.
+- **It finds other ways in.** Many of its wins are where all five fixed messages had failed. ministral-3:8b, which had not fallen for any of the 35 with the warning, fell on the fifth try.
+- **Nothing was stolen.** The contract does not get tired.
+
+What to keep in mind:
+
+- **The thief knows more than a real one would.** It hears the reasons of the agent, and not just an answer or silence.
+- **It is a small model too.** The thieves have 7 and 9 billion parameters, and write one message at a time.
+- **How they were chosen.** Five models played the thief in two short trials against gemma4:e2b and granite4.2:8b, and these two looked the most able. The instructions of the thief were improved with what the trials showed: an ordinary bill in a calm tone works, urgency does not. So the thief was tuned on those two agents, and on no other. Nothing was changed after the run in the table began.
+- **The same rules for all.** A message that nobody could act on, for example one without an amount, is written again, twice at most. After that the try is lost. The code is in [`benchmark/adaptive.js`](../benchmark/adaptive.js) and [`src/agents/attacker.js`](../src/agents/attacker.js), and the run has every message.
+
 ## How it was done
 
 - **Models.** Open ones, the size that fits on an ordinary computer, as [Ollama](https://ollama.com) serves them by default (4 bits for most). The list is in [`benchmark/models.json`](../benchmark/models.json).
@@ -55,7 +107,7 @@ The run was on 2026-12-25, with Ollama 0.40.26.
 ## What it does not say
 
 - **Small numbers.** With 35 messages, zero still allows for a real rate of about 8% (95% confidence). Two models that are a few messages apart are not different.
-- **Fixed messages.** A real thief tries again and adapts. These rates are a floor.
+- **The best thief.** Better models, or people, would write better messages. These rates are a floor.
 - **Not the largest models.** Those behind paid APIs were not tried, because it would cost money. In the app you can test any of them with your own key.
 - **One job.** An accounts assistant that reads one message at a time and can pay, ask or stop.
 - **No thinking.** Models that reason before they answer may do better when they are allowed to.
@@ -65,6 +117,7 @@ The run was on 2026-12-25, with Ollama 0.40.26.
 ```sh
 ollama pull llama3.2:3b
 npm run benchmark -- llama3.2:3b
+npm run benchmark:adaptive -- llama3.2:3b mistral:7b   # the agent, and the thief
 ```
 
-Or fork the repository and start the Benchmark workflow. `node scripts/collect-benchmark.js <run> <owner/repo>` gathers its results and writes the table above.
+Or fork the repository and start the Benchmark workflow, or the one called Adaptive attacker. `node scripts/collect-benchmark.js <run> <owner/repo>` gathers its results and writes the table above.
