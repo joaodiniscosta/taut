@@ -25,7 +25,7 @@ export function WhatYouSign({ session, state }) {
             row("start", p.start, dayOf(p.start)), row("end", p.end, `${dayOf(p.end)}, and then it is over`),
           ].map((x, n) => ({ ...x, key: `${i}-${n}` })))}
           {part("rest", "The rest")}
-          {row("epoch", m.epoch, "“Revoke all” adds one, and every older policy is void")}{row("salt", m.salt, "A random number that makes this policy unlike any other")}
+          {row("epoch", m.epoch, "“Revoke all” moves it to a number nobody knows before, and every policy signed until then is void")}{row("salt", m.salt, "A random number that makes this policy unlike any other")}
         </tbody>
       </table></div>
     </details>

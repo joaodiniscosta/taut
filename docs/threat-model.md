@@ -98,7 +98,7 @@ By [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-mode
 | The owner signs something else than the page shows | S | The wallet shows every payee, limit and date in plain text, and no hash | An owner who does not look at the wallet |
 | A payee calls back in the middle of a payment | E | What was spent is written before the call | Nothing |
 | Storage left by another wallet decides who the owner is (EIP-7702) | E | The owner is kept in a slot of its own (ERC-7201) | A wallet that writes to that same slot on purpose |
-| A policy nobody remembers is still good | E | Policies end on a date, and `revokeAll` ends every one of them | Nothing |
+| A policy nobody remembers is still good | E | Policies end on a date, and `revokeAll` ends every one of them, also one signed for a later epoch because a node lied about it: the next epoch cannot be guessed | Whoever builds the block of a `revokeAll` can influence the step, but would need the owner's signature for that exact number |
 | An approval nobody used is still good | E | Approvals end after 15 minutes and work once | The payment that was approved, within those minutes |
 | Transfers of nothing fill the history with lookalike addresses | S | A payment of zero is refused | Dust, if a permission pays anyone |
 | The agent sees a revocation coming and pays first | T | Nothing can: that is how a public chain works | What was left of the period. The number already counts it |

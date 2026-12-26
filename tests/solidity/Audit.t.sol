@@ -63,7 +63,7 @@ contract AuditTest is Agent {
         require(manager.maxLoss(g, 0, type(uint40).max) == 0);
         vm.expectRevert(LimitManager.PolicyRevoked.selector);
         this.attempt(g, signature, payToken(thief, 1e6));
-        g.epoch = 1; // a new epoch needs a new signature
+        g.epoch = manager.epochs(address(account)); // a new epoch needs a new signature
         vm.expectRevert(LimitManager.NotSigned.selector);
         this.attempt(g, signature, payToken(thief, 1e6));
     }

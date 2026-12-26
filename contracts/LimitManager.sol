@@ -33,7 +33,7 @@ contract LimitManager is TestNetworksOnly {
         address agent; // who can spend it
         address guardian; // who else can stop it, and do nothing else. Zero is nobody
         Permission[] permissions;
-        uint256 epoch; // has to be the account's current one
+        uint256 epoch; // has to be the account's current one. It only goes up, by steps that nobody knows before
         uint256 salt;
     }
 
@@ -179,9 +179,12 @@ contract LimitManager is TestNetworksOnly {
         emit Restored(msg.sender, policy, which);
     }
 
-    /// @notice Ends every policy the account ever signed, without having to know which.
+    /// @notice Ends every policy the account ever signed, without having to know which. How far the epoch
+    /// moves is not known before the block: if it only moved by one, a policy signed by mistake for the
+    /// next epoch would sleep until the owner revokes everything, and start then.
     function revokeAll() external {
-        emit EverythingRevoked(msg.sender, ++epochs[msg.sender]);
+        uint256 step = 1 + uint64(uint256(keccak256(abi.encode(blockhash(block.number - 1), block.prevrandao, block.timestamp, msg.sender))));
+        emit EverythingRevoked(msg.sender, epochs[msg.sender] += step);
     }
 
     /// @notice Lets one payment above the approval threshold through, once, before `until`.
