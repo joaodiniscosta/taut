@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { PERIODS, euro } from "../lib/money";
+import { PERIODS } from "../lib/money";
 import { badAddress, payee } from "../lib/payees";
-import { uncapped } from "../policy/file";
 import { EXAMPLES, MAX_ROWS } from "../session";
 import { Amount } from "./Amount";
+import { Help, Term } from "./Help";
 import { WhatYouSign } from "./Signed";
 
 export const Problem = ({ state }) => state.problem && <p className="problem" role="alert">{state.problem}</p>;
@@ -32,20 +32,19 @@ function Row({ p, i, session }) {
 }
 
 export function Policy({ session, state }) {
-  const { permissions, draft, busy, signed, changed, closed, holds, horizon, valid } = state; const done = signed && !changed && !closed; const worst = session.worst(); const short = worst.topped > worst.total; const open = uncapped(permissions);
+  const { permissions, draft, busy, signed, changed, closed, holds, horizon, valid } = state; const done = signed && !changed && !closed;
   return (
     <div className="columns policy">
       <section>
-        <h2>What may the agent pay?</h2>
-        <p>Say it in your own words, or start from an example. The draft only uses names and amounts that you wrote.</p>
-        <label className="field"><span className="unseen">The task</span><textarea rows="6" maxLength="1200" value={state.job} onChange={(e) => session.set({ job: e.target.value })} /></label>
+        <div className="head"><h2>What may the agent pay?</h2><Help about="what the agent may pay">Say it in your own words, or start from an example. The draft only uses names and amounts that you wrote.</Help></div>
+        <label className="field"><span className="unseen">The task</span><textarea rows="6" maxLength="1200" placeholder="Pay the office rent to Norte Estates, up to €2,400 a month." value={state.job} onChange={(e) => session.set({ job: e.target.value })} /></label>
         <div className="actions"><button type="button" className="button second" disabled={Boolean(busy)} onClick={() => session.draft()}>{busy === "drafting" ? "Drafting…" : "Draft the policy"}</button></div>
         <div className="examples" role="group" aria-label="Examples">{EXAMPLES.map((e) => <button type="button" className="link" key={e.id} aria-pressed={state.job === e.text} disabled={Boolean(busy)} onClick={() => session.pick(e.id)}>{e.name}</button>)}</div>
         {draft?.failed && <p className="note">The model did not answer well, so plain rules made this draft.</p>}
         {draft?.dropped?.length > 0 && <p className="note">The model also asked for {draft.dropped.join(" and ")}. That was thrown away.</p>}
       </section>
       <section>
-        <div className="title"><h2>Permissions</h2><button type="button" className="button" disabled={Boolean(busy) || !state.ready || done} onClick={() => session.sign()}>{busy === "signing" ? "Signing…" : done ? "Signed" : signed ? "Sign a new policy" : "Sign the policy"}</button></div>
+        <div className="title"><div className="head"><h2>Permissions</h2><Help about="permissions"><Term name="Pays">Only these can be paid. With “Anyone”, any address can.</Term><Term name="Limit">The most it can pay in each period.</Term><Term name="Per payment">The most in one go. Without a cap, the whole limit can go in one payment. If the bills are smaller, a cap refuses one that is inflated.</Term><Term name="Approval after">Above this in a period, a payment waits for you.</Term></Help></div><button type="button" className="button" disabled={Boolean(busy) || !state.ready || done} onClick={() => session.sign()}>{busy === "signing" ? "Signing…" : done ? "Signed" : signed ? "Sign a new policy" : "Sign the policy"}</button></div>
         <Problem state={state} />
         <div className="scroll"><table className="editor">
           <thead><tr><th scope="col">Name</th><th scope="col">Pays</th><th scope="col">Limit</th><th scope="col">Per payment</th><th scope="col">Approval after</th><th><span className="unseen">Remove</span></th></tr></thead>
@@ -58,8 +57,7 @@ export function Policy({ session, state }) {
           <label>Count the worst case over<select value={horizon} onChange={(e) => session.setHorizon(Number(e.target.value))}>{[[7, "7 days"], [30, "30 days"], [90, "90 days"], [365, "a year"]].map(([d, n]) => <option key={d} value={d}>{n}</option>)}</select></label>
           <label className="who-stops">Who else can stop it<select value={state.guardian.kind} onChange={(e) => session.setGuardian({ kind: e.target.value })}><option value="none">Nobody</option><option value="test">A guardian for this test</option><option value="address">A guardian of mine</option></select></label>
           {state.guardian.kind === "address" && <label className="wide">Address of the guardian<input value={state.guardian.address} placeholder="0x…" maxLength="42" spellCheck="false" autoCapitalize="off" autoComplete="off" onChange={(e) => session.setGuardian({ address: e.target.value.trim() })} /></label>}
-          {open.length > 0 && <p className="small">{open.length === 1 ? `“${open[0]}” can pay its` : open.length === permissions.length ? "Every permission can pay its" : `${open.slice(0, -1).map((x) => `“${x}”`).join(", ")} and “${open.at(-1)}” can each pay their`} whole limit in one payment. If the bills are smaller, a cap per payment refuses one that is inflated.</p>}
-          {short && <p className="small">The account holds less than these limits allow. If more money comes in, the agent could cost up to {euro(worst.topped)}.</p>}
+          <Help about="the terms of the test"><Term name="Test funds">Play money. When it is less than the limits allow, the worst case stops there.</Term><Term name="Policy valid for">Then it ends by itself.</Term><Term name="Worst case over">How long a thief would have while nobody does anything.</Term><Term name="Who else can stop it">A guardian can stop the agent for good, and cannot pay, approve or undo.</Term></Help>
         </div>
         <WhatYouSign session={session} state={state} />
       </section>

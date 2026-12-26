@@ -1,8 +1,9 @@
 import fontFile from "@fontsource-variable/saira/files/saira-latin-wght-normal.woff2?url";
 import { useEffect, useMemo, useState } from "react";
-import { conclusion, findings, toCsv, toHtml, toJson } from "../lib/report";
+import { findings, toCsv, toHtml, toJson } from "../lib/report";
 import { save } from "../lib/save";
 import { NAME } from "../name";
+import { Help } from "./Help";
 import { Problem } from "./Policy";
 
 // The report carries its typeface with it, so that it looks the same wherever it is opened.
@@ -18,16 +19,14 @@ export function Report({ session, state }) {
   return (
     <div className="columns report">
       <section>
-        <h2>Report</h2>
+        <div className="head"><h2>Report</h2><Help about="the report">The report is one file that opens anywhere and prints well. The evidence has the signed policy, so that anybody can check it.</Help></div>
         <Problem state={state} />
-        <p className="lead">{conclusion(f)}</p>
         {lacks.length > 0 && <p className="note">Not carried out yet: {lacks.join(" and ")}. {!f.robbery && <button type="button" className="link" onClick={() => session.go(3)}>Go to the worst case</button>} {f.attacks.tried < 8 && <button type="button" className="link" onClick={() => session.go(2)}>Go to the attacks</button>}</p>}
         <div className="downloads">
           <button type="button" className="button" onClick={() => save(`${name}.html`, html, "text/html")}>Download the report</button>
           <button type="button" className="link" onClick={() => save(`${name}.json`, toJson(f), "application/json")}>Evidence and signed policy (JSON)</button>
           <button type="button" className="link" onClick={() => save(`${name}-log.csv`, toCsv(f.log), "text/csv")}>Audit log (CSV)</button>
         </div>
-        <p className="small">The report is one file that opens anywhere and prints well.</p>
       </section>
       <section><h2 className="unseen">Preview</h2><iframe title="Preview of the report" sandbox="" srcDoc={html} /></section>
     </div>

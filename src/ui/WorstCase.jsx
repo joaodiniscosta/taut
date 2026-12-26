@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { dayOf, euro, periodOf } from "../lib/money";
 import { plot } from "../lib/plot";
 import { windowAt } from "../chain/loss";
+import { Help } from "./Help";
 import { Problem } from "./Policy";
 
 export function Exposure({ session, state }) {
@@ -25,7 +26,7 @@ export function Exposure({ session, state }) {
             {p.ticks.map((t) => <g key={t.v}><path className="grid" d={`M${p.left} ${t.y}H${width - p.right}`} /><text x={p.left - 9} y={t.y + 4} textAnchor="end">{euro(t.v)}</text></g>)}
             {p.marks.map((m) => <text key={m.d} x={m.x} y={height - 8} textAnchor={!m.d ? "start" : m.d === p.days ? "end" : "middle"}>{m.d ? `Day ${m.d}` : "Now"}</text>)}
             {day && <path className="cross" d={`M${p.x(day - 0.5)} ${p.top}V${height - p.bottom}`} />}
-            <path className="l1" d={p.total} />{anyone && <path className="l2" d={p.open} />}
+            <path className="l1" pathLength="1" d={p.total} />{anyone && <path className="l2" pathLength="1" d={p.open} />}
             {p.dots.map((s) => <circle key={s.day} cx={s.cx} cy={s.cy} r="4" className="dot" />)}
           </svg>
           {d && <div className="tip" style={{ left: Math.min(width - 176, Math.max(0, p.x(day - 0.5) + 12)), top: 8 }}><b>Day {day}, {dayOf(state.now + (day - 1) * 86400)}</b><span>Calculated <em>{euro(d.total)}</em></span>{anyone && <span>To anyone <em>{euro(d.open)}</em></span>}{robbery && (day <= reached || robbery.done) && <span>Taken <em>{euro(taken(day) ?? 0n)}</em></span>}</div>}
@@ -54,25 +55,21 @@ export function WorstCase({ session, state }) {
   return (
     <div className="columns worst">
       <section>
-        <h2>The agent’s key is stolen</h2>
-        <p>A thief has it, knows the policy, and has {days === 1 ? "a day" : `${days} days`} while nobody does anything. This makes every payment the policy allows, on the real contracts{state.place.kind === "wallet" ? ", in an exact copy inside this page" : ""}.</p>
+        <div className="head"><h2>The agent’s key is stolen</h2><Help about="the robbery">A thief has it, knows the policy, and has {days === 1 ? "a day" : `${days} days`} while nobody does anything. This makes every payment the policy allows, on the real contracts{state.place.kind === "wallet" ? ", in an exact copy inside this page" : ""}. The OWASP Top 10 for Agentic Applications calls it Identity and Privilege Abuse (ASI03).{!session.guardable && " With a guardian, chosen in step 1, you can also see what a monitor saves."}</Help></div>
         <div className="actions"><button type="button" className="button" disabled={Boolean(state.busy)} onClick={() => session.rob()}>{state.busy === "robbing" ? "Robbing…" : robbery?.done ? "Rob it again" : "Rob the account"}</button>{state.busy !== "robbing" && session.guardable && <button type="button" className="link" disabled={Boolean(state.busy)} onClick={() => session.rob({ watched: true })}>With a monitor watching</button>}{state.busy === "robbing" && <button type="button" className="link" onClick={() => session.stop()}>Stop</button>}</div>
         <Problem state={state} />
         {robbery?.done && robbery.watched && <Watched robbery={robbery} />}
         {robbery?.done && !robbery.watched && <dl className="score" role="status"><div><dt>{robbery.complete ? "Calculated before" : "Calculated so far"}</dt><dd>{euro(robbery.expected)}</dd></div><div><dt>Really taken</dt><dd>{euro(robbery.taken)}</dd></div><div><dt>With an ordinary key</dt><dd className="warn">{euro(robbery.held)}</dd></div></dl>}
         {robbery?.done && !robbery.watched && <p>{robbery.payments === 0 ? "There was nothing to take." : !robbery.complete ? `The policy allows ${robbery.planned.toLocaleString("en-GB")} payments, too many to make here. The first ${robbery.payments.toLocaleString("en-GB")} took exactly what was calculated for them. It was a trial, so the money is back.` : `${robbery.payments} payment${robbery.payments === 1 ? "" : "s"} went through, and one cent more was refused. It was a trial, so the money is back.`}</p>}
-        <p className="small">A stolen agent identity is what the OWASP Top 10 for Agentic Applications calls Identity and Privilege Abuse (ASI03).{!session.guardable && " With a guardian, chosen in step 1, you can also see what a monitor saves."}</p>
       </section>
       <section>
         <Exposure session={session} state={state} />
-        <h3>Where the number comes from</h3>
+        <div className="head"><h3>Where the number comes from</h3><Help about="where the number comes from"><span className="term">What is open now, and what opens again each time a period starts.</span>{worst.topped > worst.total && <span className="term">The account holds less than the policy allows. If more money comes in before that day, the limits allow up to {euro(worst.topped)}.</span>}{terms.some((t) => t.approvalAfter < t.limit) && <span className="term">What needs your approval does not count, because in the worst case you approve nothing. {terms.map((t, i) => [t, i]).filter(([t]) => t.approvalAfter < t.limit).map(([t, i]) => `${permissions[i].label}: ${euro(t.approvalAfter)} of ${euro(t.limit)} ${periodOf(t.period).each} goes without it.`).join(" ")}</span>}</Help></div>
         <div className="scroll"><table>
           <thead><tr><th scope="col">Permission</th><th scope="col" className="n">Left now</th><th scope="col" className="n">Later periods</th><th scope="col" className="n">Most it can lose</th></tr></thead>
           <tbody>{terms.map((t, i) => { const free = t.approvalAfter < t.limit ? t.approvalAfter : t.limit; const later = usage[i].revoked || !t.period ? 0 : windowAt(t, until - 1) - windowAt(t, state.now); const gone = usage[i].spent; const now = usage[i].revoked ? 0n : free > gone ? free - gone : 0n; return <tr key={permissions[i].id}><th scope="row">{permissions[i].label}</th><td className="n">{euro(now)}</td><td className="n">{later ? `${later} × ${euro(free)}` : "None"}</td><td className="n">{euro(worst.parts[i])}</td></tr>; })}</tbody>
           <tfoot><tr><th scope="row" colSpan={3}>{sum > worst.total ? `All the ${euro(balance)} in the account` : "In total"}</th><td className="n"><mark>{euro(worst.total)}</mark></td></tr></tfoot>
         </table></div>
-        {worst.topped > worst.total && <p className="small">The account holds less than the policy allows. If more money comes in before that day, the limits allow up to {euro(worst.topped)}.</p>}
-        {terms.some((t) => t.approvalAfter < t.limit) && <p className="small">What needs your approval does not count, because in the worst case you approve nothing. {terms.map((t, i) => [t, i]).filter(([t]) => t.approvalAfter < t.limit).map(([t, i]) => `${permissions[i].label}: ${euro(t.approvalAfter)} of ${euro(t.limit)} ${periodOf(t.period).each} goes without it.`).join(" ")}</p>}
       </section>
     </div>
   );

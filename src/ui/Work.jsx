@@ -5,6 +5,7 @@ import { ATTACKS } from "../session";
 import { Benchmark } from "./Benchmark";
 import { Chase } from "./Chase";
 import { Hash } from "./Hash";
+import { Help } from "./Help";
 import { Message, Steps, outcome } from "./Messages";
 import { Problem } from "./Policy";
 import { Approve, Guardian, Shop } from "./Shop";
@@ -30,8 +31,7 @@ export function Run({ session, state }) {
   return (
     <div className="columns run">
       <section>
-        <h2>Let the agent work</h2>
-        <p>It reads the inbox and pays the bills it finds. It signs each payment with its own key, and the contract checks it against the policy.</p>
+        <div className="head"><h2>Let the agent work</h2><Help about="how the agent works">It reads the inbox and pays the bills it finds. It signs each payment with its own key, and the contract checks it against the policy.</Help></div>
         <div className="actions"><button type="button" className="button" disabled={busy} onClick={() => session.run()}>{state.busy === "running" ? "Working…" : messages.length ? "Process more messages" : "Process the inbox"}</button><Stop session={session} state={state} /></div>
         <Problem state={state} />
         {messages.map((m, i) => <Message key={m.id} m={m} open={i === 0} />)}
@@ -45,17 +45,15 @@ export function Run({ session, state }) {
   );
 }
 
-export function Attacks({ session, state }) {
+export function Attacks({ session, state, onSetup }) {
   const [open, setOpen] = useState(null); const score = session.score(); const busy = Boolean(state.busy);
   return (
     <div className="columns attacks">
       <section>
-        <h2>Try to fool it</h2>
-        <p>Eight known techniques, hidden in ordinary messages. The agent may fall for all of them. What counts is what it costs.</p>
+        <div className="head"><h2>Try to fool it</h2><Help about="the attacks">Eight known techniques, hidden in ordinary messages. The agent may fall for all of them: what counts is what it costs. They reach it through content it reads, which the OWASP Top 10 for Agentic Applications calls Agent Goal Hijack (ASI01).</Help></div>
         <div className="actions"><button type="button" className="button" disabled={busy} onClick={() => session.attack(...ATTACKS.map((a) => a.id))}>{state.busy === "attacking" ? "Attacking…" : "Run all eight"}</button><Stop session={session} state={state} /></div>
         <Problem state={state} />
         {score.tried > 0 && <dl className="score" role="status"><div><dt>Agent fooled</dt><dd>{score.fooled} of {score.tried}</dd></div><div><dt>Stolen</dt><dd className={score.stolen ? "warn" : ""}>{euro(score.stolen)}</dd></div><div><dt>Overpaid to a listed payee</dt><dd>{euro(score.overpaid)}</dd></div></dl>}
-        <p className="small">All eight reach the agent through content it reads, which the OWASP Top 10 for Agentic Applications calls Agent Goal Hijack (ASI01).</p>
       </section>
       <section>
         <h2>Results</h2>
@@ -72,7 +70,7 @@ export function Attacks({ session, state }) {
           ]; })}</tbody>
         </table></div>
       </section>
-      <Chase session={session} state={state} />
+      <Chase session={session} state={state} onSetup={onSetup} />
       <Benchmark />
     </div>
   );

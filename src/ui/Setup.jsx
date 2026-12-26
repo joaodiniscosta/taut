@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { MODELS, localBrain, remoteBrain, scripted } from "../agents/brains";
 import { NAME } from "../name";
+import { asksCalm, calm, setCalm } from "../lib/calm";
 
 const CHECK = { type: "object", additionalProperties: false, required: ["ready"], properties: { ready: { type: "boolean" } } };
 
 export function Dialog({ title, onClose, children }) {
-  const dialog = useRef(null);
+  const dialog = useRef(null); const going = useRef(false);
+  const leave = () => { const d = dialog.current; if (going.current || !d) return; if (calm()) { d.close(); return; } going.current = true; d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 170, easing: "ease-in", fill: "forwards" }).finished.finally(() => d.close()); };
   useEffect(() => { dialog.current.showModal(); }, []);
   return (
-    <dialog ref={dialog} aria-label={title} onClose={onClose} onClick={(e) => { if (e.target === dialog.current) dialog.current.close(); }}>
-      <div className="sheet"><header><h2>{title}</h2><button type="button" className="link" onClick={() => dialog.current.close()}>Close</button></header>{children}</div>
+    <dialog ref={dialog} aria-label={title} onClose={onClose} onCancel={(e) => { if (e.target !== dialog.current) return; e.preventDefault(); leave(); }} onClick={(e) => { if (e.target === dialog.current) leave(); }}>
+      <div className="sheet"><header><h2>{title}</h2><button type="button" className="link" onClick={leave}>Close</button></header>{children}</div>
     </dialog>
   );
 }
@@ -65,6 +67,7 @@ export function About({ onClose }) {
         <h3>Outside this page</h3><p>The same policy can hold an agent of your own through MCP, pay for APIs with x402, and be checked in your repository on every change. See Connect.</p>
         <h3>What is real</h3><p>The contracts are the real ones, with real signatures and gas, on an Ethereum virtual machine in this page or on a test network. The money, the companies and the messages are made up. The contracts follow ERC-7710 and refuse every network where money is real. Read the <a href="https://github.com/joaodiniscosta/taut/blob/main/docs/threat-model.md" target="_blank" rel="noreferrer">threat model</a> and the <a href="https://github.com/joaodiniscosta/taut/blob/main/docs/security-review.md" target="_blank" rel="noreferrer">security review</a>. Nobody else has audited them.</p>
         <h3>What it cannot do</h3><p>It cannot tell a fair bill from an unfair one. If a payee you listed asks for too much, the policy only limits how much.</p>
+        {asksCalm() && <><h3>Motion</h3><p>Your system asks for less motion. <button type="button" className="link" onClick={() => setCalm(!calm())}>{calm() ? "Show all the motion" : "Less motion"}</button></p></>}
       </div>
     </Dialog>
   );

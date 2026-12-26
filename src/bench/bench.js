@@ -24,7 +24,7 @@ function turned(profile, segments = 40) {
   const g = new LatheGeometry(points, segments); g.rotateZ(-Math.PI / 2); return g;
 }
 
-export function createBench(canvas, { onFrame = () => {}, calm = false } = {}) {
+export function createBench(canvas, { onFrame = () => {}, calm = false, slack = false } = {}) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.outputColorSpace = SRGBColorSpace; renderer.toneMapping = NeutralToneMapping; renderer.toneMappingExposure = 0.92;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = VSMShadowMap;
@@ -69,6 +69,7 @@ export function createBench(canvas, { onFrame = () => {}, calm = false } = {}) {
   const drafting = new LineBasicMaterial({ color: 0x5d7a6d, transparent: true, opacity: 0.55 }); const drafted = new Group(); scene.add(drafted);
   const rails = new Group(); scene.add(rails);
 
+  let held = slack && !calm; // until the page opens, the cables lie on the bench
   let size = { w: 1, h: 1, unit: 100, left: 0, right: 0, top: 0, bottom: 0 }; let span = 7; let gap = 0.8; let thick = 0.075; let high = 0.46; // of the cables over the bench
   let rows = []; let looked = { turn: 0, tilt: 0 }; let look = { turn: 0, tilt: 0 }; let frame = 0; let last = 0; let quiet = 0; let dead = false; let left = 0;
 
@@ -76,7 +77,7 @@ export function createBench(canvas, { onFrame = () => {}, calm = false } = {}) {
   const makeRow = () => {
     const g = new Group(); const rope = new Rope(); const m = ropeMaterials(thick); const mesh = new Mesh(parts.rope, m.steel);
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.customDepthMaterial = m.depth; mesh.frustumCulled = false; g.add(mesh);
-    const r = { group: g, rope, mesh, ...m, used: 0, target: 0, kick: 0, revoked: false, open: false };
+    const r = { group: g, rope, mesh, ...m, used: 0, target: 0, kick: 0, revoked: false, open: false, loose: held ? 1 : 0, wait: 0 };
     r.stud = cast(parts.stud, steel, g); r.cell = cast(parts.cell, dark, g); r.band = cast(parts.band, stopPaint, g); r.ferruleL = cast(parts.ferrule, steel, g); r.ferruleR = cast(parts.ferrule, steel, g); r.ferruleR.scale.x = -1;
     r.rod = cast(parts.rod, rodSteel, g); r.flange = cast(parts.flange, steel, g); r.stop = cast(parts.stop, stopPaint, g); r.barrel = cast(parts.barrel, paint, g); r.collar = cast(parts.collar, dark, g);
     scene.add(g); return r;
@@ -118,13 +119,14 @@ export function createBench(canvas, { onFrame = () => {}, calm = false } = {}) {
     let moving = Math.abs(look.turn - looked.turn) + Math.abs(look.tilt - looked.tilt) > 0.0006;
     for (const r of rows) {
       const goal = r.revoked ? 0 : r.target; r.used = ease(r.used, goal, dt, r.fast ? 16 : 6.5); if (Math.abs(goal - r.used) > 0.0008) moving = true; else r.used = goal;
+      if (!held && r.loose) { if (r.wait > 0) r.wait -= dt; else r.loose = r.loose < 0.002 ? 0 : ease(r.loose, 0, dt, 5.2); moving = true; }
       if (r.kick > 0) { r.kick = Math.max(0, r.kick - dt * 3.2); moving = true; }
       const jerk = r.kick > 0 ? Math.sin(r.kick * Math.PI) * 0.16 * r.force * (1 - r.used * 0.8) : 0; r.at = Math.min(1, r.used + jerk);
     }
     left = Math.min(left + dt, 0.05);
     while (left >= STEP) {
       left -= STEP;
-      for (const r of rows) { const flange = r.stopAt - TRAVEL + r.at * TRAVEL - 0.075; r.flangeAt = flange; const loose = (1 - r.at) ** 1.4; r.rope.step(STEP, r.x0, flange - 0.41, high, r.revoked ? 0.02 : 0.03 * loose + 0.0002, r.at, thick * 1.05); }
+      for (const r of rows) { const flange = r.stopAt - TRAVEL + r.at * TRAVEL - 0.075; r.flangeAt = flange; const loose = (1 - r.at) ** 1.4; r.rope.step(STEP, r.x0, flange - 0.41, high, r.revoked ? 0.02 : 0.03 * loose + 0.075 * r.loose + 0.0002, r.at, thick * 1.05); }
     }
     for (const r of rows) if (r.rope.speed > 0.035) moving = true;
     return moving;
@@ -166,6 +168,8 @@ export function createBench(canvas, { onFrame = () => {}, calm = false } = {}) {
     jerk(i) { rows.forEach((r, k) => { if (i === null ? !r.revoked : k === i) { r.kick = 1; r.force = i === null ? 0.35 : 1; if (!r.revoked) r.rope.pluck(0.7, i === null ? 0.004 : 0.012); } }); if (!calm) wake(); },
     pluck(i, at, by = 0.02) { const r = rows[i]; if (r && !r.revoked && !calm) { r.rope.pluck(at, by); wake(); } },
     turn(turn, tilt) { looked = { turn: clamp(turn, -0.28, 0.28), tilt: clamp(tilt, -0.25, 0.3) }; if (calm) { look = { ...looked }; settle(); } else wake(); },
+    /** The page is open: the cables are pulled off the bench, one after the other. */
+    tighten() { if (!held) return; held = false; rows.forEach((r, i) => { r.wait = 0.5 + i * 0.11; }); wake(); },
     where: () => looked,
     close() { dead = true; cancelAnimationFrame(frame); renderer.dispose(); },
   };

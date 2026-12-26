@@ -1,0 +1,41 @@
+/* How the page opens and how each part comes in. lib/opening.js moves the cable. */
+@keyframes lit { from { opacity: 0; } }
+@keyframes drawn { from { mask-position: 100% 0; } to { mask-position: 0 0; } }
+@keyframes sway { from { transform: scaleY(1); } to { transform: scaleY(.84); } }
+html[data-js]:not([data-stage]) #root { visibility: hidden; }
+html:not([data-js]) .opening { display: none; }
+
+/* Where the bench ends with three permissions, which is how every test starts. */
+.opening { --thick: clamp(6px, .48vw, 10px); --under: min(calc(var(--bar) + clamp(288px, 45vh, 398px)), 72vh); position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; animation: lit .35s backwards; }
+.opening svg { position: absolute; left: 0; top: var(--under); width: 100%; height: clamp(46px, 11vh, 120px); overflow: visible; }
+.opening path { fill: none; stroke: var(--ink); stroke-width: var(--thick); vector-effect: non-scaling-stroke; animation: sway 1.5s cubic-bezier(.4,0,.6,1) infinite alternate; }
+.opening path + path { stroke: #a9b7af; stroke-width: calc(var(--thick) * .58); stroke-dasharray: calc(var(--thick) * .8) calc(var(--thick) * .66); }
+.opening b { position: absolute; left: 50%; top: var(--under); margin: -1.3em 0 0 -1.25em; width: 2.5em; text-align: center; font-size: clamp(72px, 4.6vw, 100px); line-height: 1; font-weight: 700; font-stretch: 125%; letter-spacing: -.02em; white-space: nowrap; transform-origin: 0 0; }
+@media (max-width: 759px) { .opening { --under: min(calc(var(--bar) + 306px), 72vh); } .opening b { font-size: 60px; } }
+
+/* The first screen: what hangs over the line, then what is drawn under it. */
+html:not([data-held]) .bar h1 { visibility: hidden; }
+html:not([data-held]) .bench { border-bottom-color: transparent; }
+[data-stage="in"] .bar { animation: ruled .7s .3s backwards; } @keyframes ruled { from { border-bottom-color: transparent; } }
+[data-stage="in"] :is(.bar nav, .tools) { animation: lit .6s .42s backwards; }
+[data-stage="in"] .rig canvas { animation: lit .75s .4s backwards; }
+[data-stage="in"] .headline { animation: lit .5s .5s backwards; }
+[data-stage="in"] .readings > li { animation: lit .5s calc(.7s + var(--i, 0) * 80ms) backwards; }
+[data-stage="in"] main { animation: paper .8s backwards; } @keyframes paper { from { background-color: var(--sheet); } }
+
+/* Every part after it: drawn from left to right, rules and all. */
+.arrives:not(.is-in) { opacity: 0; }
+.arrives.is-in, .benchmark table { mask-image: linear-gradient(90deg, #000 42%, transparent 58%); mask-size: 250% 100%; mask-repeat: no-repeat; animation: drawn .62s var(--wait, 0ms) cubic-bezier(.35,.1,.25,1) both; }
+.benchmark table { animation-fill-mode: backwards; mask-position: 0 0; }
+[data-stage="done"] .readings > li, .editor tbody tr, .log tbody tr, .message, .steps li, .tries li, .matrix .tag, .matrix .more, .score > div { animation: lit .4s backwards; }
+.exchange li { animation: lit .4s calc(var(--i, 0) * 130ms) backwards; }
+.exposure .l1, .exposure .l2 { animation: traced .9s .1s cubic-bezier(.4,0,.2,1) backwards; } @keyframes traced { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+mark { background: linear-gradient(var(--limit), var(--limit)) no-repeat; animation: marked .5s .45s cubic-bezier(.4,0,.2,1) backwards; } @keyframes marked { from { background-size: 0 100%; } to { background-size: 100% 100%; } }
+
+/* Windows over the page */
+dialog[open] { animation: lit .2s; } dialog[open]::backdrop { animation: lit .24s; } dialog[open] .sheet { animation: rise .32s cubic-bezier(.2,.8,.25,1); } @keyframes rise { from { transform: translateY(14px); } }
+
+/* Less motion: nothing travels, the light just comes up. */
+[data-calm] :is(.opening path, dialog .sheet, mark, .exposure .l1, .exposure .l2) { animation: none; }
+[data-calm] :is(.arrives.is-in, .benchmark table) { mask: none; animation-name: lit; }
+[data-calm] *, [data-calm] ::before, [data-calm] ::after { transition: none !important; }

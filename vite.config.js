@@ -10,12 +10,15 @@ const policy = [
 ].join("; ");
 const contentSecurityPolicy = { name: "content-security-policy", apply: "build", transformIndexHtml: () => [{ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: policy }, injectTo: "head-prepend" }] };
 
+// The name is on the screen before anything else, so its letters are asked for at once.
+const lettersFirst = { name: "letters-first", apply: "build", transformIndexHtml: { order: "post", handler(_, { bundle }) { const file = Object.keys(bundle ?? {}).find((f) => /saira-latin-standard-normal.*\.woff2$/.test(f)); return file ? [{ tag: "link", attrs: { rel: "preload", as: "font", type: "font/woff2", crossorigin: "", href: `./${file}` }, injectTo: "head" }] : []; } } };
+
 const pageName = { name: "page-name", transformIndexHtml: { order: "pre", handler: (html) => html.replaceAll("%NAME%", NAME) } };
 
 export default defineConfig({
   base: "./",
   build: { assetsInlineLimit: 0, modulePreload: { polyfill: false }, chunkSizeWarningLimit: 7000 },
   worker: { format: "es" },
-  plugins: [react(), pageName, contentSecurityPolicy],
+  plugins: [react(), pageName, lettersFirst, contentSecurityPolicy],
   test: { include: ["tests/**/*.test.js"], testTimeout: 60000, hookTimeout: 30000 },
 });

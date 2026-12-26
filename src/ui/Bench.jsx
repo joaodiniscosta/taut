@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { calm as still } from "../lib/calm";
+import { benchReady, isOpen, whenOpen } from "../lib/opening";
 import { euro, fromMoney, periodOf } from "../lib/money";
 
-const quiet = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Lets the tests behind the scenes: only on purpose. */
 export const inspect = import.meta.env.DEV || location.hash === "#inspect";
 
 /** What the session can ask the bench to show, before the bench has even loaded. */
 export function makeStage() {
-  const calm = quiet(); const wait = (ms) => new Promise((r) => { setTimeout(r, calm ? ms * 0.2 : ms); });
+  const calm = still(); const wait = (ms) => new Promise((r) => { setTimeout(r, calm ? ms * 0.2 : ms); });
   const stage = { bench: null, async attempt(i, ok) { if (!ok) stage.bench?.jerk(i); await wait(ok ? 620 : 520); }, pause: wait };
   return stage;
 }
@@ -30,7 +31,7 @@ export function Bench({ session, state, stage }) {
     import("../bench/bench").then(({ createBench }) => {
       if (gone) return;
       const on = (target, name, f, options) => { target.addEventListener(name, f, options); undo.push(() => target.removeEventListener(name, f, options)); };
-      bench = createBench(c, { calm: quiet(), onFrame: (places) => {
+      bench = createBench(c, { calm: still(), slack: !isOpen(), onFrame: (places) => {
         const narrow = el.clientWidth < 760; spots.current = places; const leftmost = Math.min(...places.map((p) => p.left[0])); const rightmost = Math.max(...places.map((p) => p.right[0]));
         places.forEach((p, i) => {
           const l = lefts.current[i]; const r = rights.current[i]; if (!l || !r) return;
@@ -44,7 +45,7 @@ export function Bench({ session, state, stage }) {
         const unit = narrow ? Math.max(48, Math.min(66, w / 6.2)) : Math.max(58, Math.min(106, w / 13));
         bench.resize({ w, h, dpr: Math.min(window.devicePixelRatio || 1, 2), unit, rowGap: Math.min(narrow ? 58 : 84, (h - margins.top - (narrow ? 14 : 44)) / n), thickness: narrow ? 0.09 : 0.076, height: narrow ? 0.3 : 0.46, margins });
       };
-      stage.bench = bench; bench.set(latest.current.rows); measure(); setReady(true);
+      stage.bench = bench; bench.set(latest.current.rows); measure(); setReady(true); benchReady(); undo.push(whenOpen(() => bench.tighten()));
       bench.measure = measure; sized = new ResizeObserver(measure); sized.observe(el); undo.push(() => sized.disconnect());
 
       // Drag to look around; cross a cable to feel how tight it is.
@@ -59,7 +60,7 @@ export function Bench({ session, state, stage }) {
       const up = () => { if (drag) { drag = null; bench.turn(0, 0); } }; on(c, "pointerup", up); on(c, "pointercancel", up);
       on(c, "webglcontextlost", (e) => { e.preventDefault(); setFlat(true); });
       if (inspect) window.__bench = bench;
-    }).catch((error) => { console.warn("The bench could not be drawn", error); if (!gone) setFlat(true); });
+    }).catch((error) => { console.warn("The bench could not be drawn", error); if (!gone) { setFlat(true); benchReady(); } });
     return () => { gone = true; undo.forEach((f) => f()); bench?.close(); stage.bench = null; };
   }, [stage]);
   useEffect(() => { stage.bench?.set(rows, Boolean(robbery && !robbery.done)); }, [rows, stage, ready]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -70,7 +71,7 @@ export function Bench({ session, state, stage }) {
       {flat ? <Flat rows={rows} /> : <canvas ref={canvas} role="img" aria-label={`A test bench with ${permissions.length} steel cable${permissions.length === 1 ? "" : "s"}, one for each permission. The tighter the cable, the closer the permission is to its limit.`} />}
       <ol className="readings" aria-label="Permissions">
         {permissions.map((p, i) => { const u = usage[i]; const limit = live ? session.policy.grant.permissions[i] : null; return (
-          <li key={p.id} className={u.revoked || u.expired ? "revoked" : u.used > 0.999 ? "full" : ""}>
+          <li key={p.id} style={{ "--i": i }} className={u.revoked || u.expired ? "revoked" : u.used > 0.999 ? "full" : ""}>
             <div className="who" ref={(n) => { lefts.current[i] = n; }}><i>{i + 1}</i><b>{p.label || "Unnamed"}</b><span className={p.anyone ? "warn" : ""}>{p.anyone ? "Any payee" : p.payees.map((x) => x.name).join(", ") || "No payee yet"}</span></div>
             <div className="load" ref={(n) => { rights.current[i] = n; }}>
               <b>{state.stopped ? "Stopped" : u.revoked ? "Revoked" : u.expired ? "Expired" : live ? <>{euro(u.left)}<i className={fromMoney(u.left) >= 1e4 ? "roomy" : ""}> left</i></> : euro(fromMoney(u.limit))}</b><span>{live ? `of ${euro(u.limit)} ${periodOf(limit.period).each}` : periodOf({ once: 0, day: 86400, week: 604800, month: 2592000 }[p.period]).each}</span>
