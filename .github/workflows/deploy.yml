@@ -65,6 +65,11 @@ jobs:
           for i in 1 2 3 4 5; do taut --help && break; sleep 20; done
           taut check examples/accounts-payable.json --max-loss 5000
           if taut check examples/accounts-payable.json --max-loss 4000; then exit 1; fi
+          sed 's/"limit": 180/"limit": 500/' examples/accounts-payable.json > wider.json
+          taut diff examples/accounts-payable.json wider.json
+          if taut diff examples/accounts-payable.json wider.json --max-increase 1000; then exit 1; fi
+          taut key guardian.key
+          curl -fsS https://joaodiniscosta.github.io/taut/article/ | grep -q "The invoice that fooled thirteen AI models"
       - name: So does its MCP server
         run: |
           { echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"check","version":"1"}}}'; sleep 1; echo '{"jsonrpc":"2.0","method":"notifications/initialized"}'; echo '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"taut_pay","arguments":{"to":"alder-cloud.test","amount":20,"reason":"A check"}}}'; sleep 15; } | npx -y https://joaodiniscosta.github.io/taut/taut.tgz mcp --policy examples/accounts-payable.json | tee answers.txt
