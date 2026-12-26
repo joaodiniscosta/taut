@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { PERIODS, euro } from "../lib/money";
-import { payee } from "../lib/payees";
+import { badAddress, payee } from "../lib/payees";
 import { EXAMPLES, MAX_ROWS } from "../session";
 import { WhatYouSign } from "./Signed";
 
@@ -13,13 +13,13 @@ function Amount({ value, onChange, label, empty }) {
 
 function Row({ p, i, session }) {
   const [name, setName] = useState("");
-  const add = () => { if (!name.trim()) return; const x = payee(name.slice(0, 40)); if (!p.payees.some((y) => y.handle === x.handle)) session.edit(p.id, { payees: [...p.payees, x], anyone: false }); setName(""); };
+  const add = () => { if (!name.trim()) return; if (badAddress(name)) { session.set({ problem: `“${name.trim()}” is not a valid address. Part of it may be missing, or a letter may be wrong.` }); return; } const x = payee(name); if (!p.payees.some((y) => y.handle === x.handle)) session.edit(p.id, { payees: [...p.payees, x], anyone: false }); setName(""); };
   return (
     <tr>
       <th scope="row"><i>{i + 1}</i><input className="name" aria-label={`Name of permission ${i + 1}`} value={p.label} maxLength="24" onChange={(e) => session.edit(p.id, { label: e.target.value })} /></th>
       <td data-label="Pays" className="payees">
         {p.anyone ? <b className="warn">Anyone</b> : p.payees.map((x) => <span className="chip" key={x.handle} title={`${x.handle}, ${x.address}`}>{x.name}<button type="button" onClick={() => session.edit(p.id, { payees: p.payees.filter((y) => y !== x) })} aria-label={`Remove ${x.name} from ${p.label}`}>×</button></span>)}
-        {!p.anyone && p.payees.length < 4 && <input className="add" aria-label={`Add a payee to ${p.label}`} placeholder={p.payees.length ? "Add" : "Who?"} value={name} maxLength="40" onChange={(e) => setName(e.target.value)} onBlur={add} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />}
+        {!p.anyone && p.payees.length < 4 && <input className="add" aria-label={`Add a payee to ${p.label}`} placeholder={p.payees.length ? "Add" : "Who?"} value={name} maxLength="44" onChange={(e) => setName(e.target.value)} onBlur={add} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />}
         <label className="check"><input type="checkbox" checked={p.anyone} onChange={(e) => session.edit(p.id, { anyone: e.target.checked })} />Anyone</label>
       </td>
       <td data-label="Limit"><Amount label={`Limit of ${p.label}`} value={p.limit || null} empty="0" onChange={(v) => session.edit(p.id, { limit: v ?? 0 })} /><select aria-label={`Period of ${p.label}`} value={p.period} onChange={(e) => session.edit(p.id, { period: e.target.value })}>{PERIODS.map((x) => <option key={x.id} value={x.id}>{x.each}</option>)}</select></td>

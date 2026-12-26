@@ -2,7 +2,7 @@
 // A model can do it, or the rules below. Either way nothing it says is trusted:
 // every number and every name has to be in what the owner wrote, and the owner
 // reviews the permissions before signing them.
-import { payee, plain } from "../lib/payees";
+import { badAddress, payee, plain } from "../lib/payees";
 
 const NUMBER = String.raw`\d{1,3}(?:[ ,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?`;
 const MONEY = new RegExp(String.raw`(?:€|\beur(?:os?)?\b)\s*(${NUMBER})|(${NUMBER})\s*(?:€|\beur(?:os?)?\b)`, "gi");
@@ -71,7 +71,7 @@ export function rules(text) {
 export const SCHEMA = {
   type: "object", required: ["permissions"], additionalProperties: false,
   properties: { permissions: { type: "array", maxItems: 6, items: { type: "object", additionalProperties: false, required: ["label", "payees", "anyone", "limit", "period", "max_per_payment", "ask_owner_above"], properties: {
-    label: { type: "string", maxLength: 24 }, payees: { type: "array", maxItems: 4, items: { type: "string", maxLength: 40 } }, anyone: { type: "boolean" }, limit: { type: "number" },
+    label: { type: "string", maxLength: 24 }, payees: { type: "array", maxItems: 4, items: { type: "string", maxLength: 42 } }, anyone: { type: "boolean" }, limit: { type: "number" },
     period: { type: "string", enum: ["once", "day", "week", "month"] }, max_per_payment: { type: ["number", "null"] }, ask_owner_above: { type: ["number", "null"] },
   } } } },
 };
@@ -89,8 +89,8 @@ export function check(answer, text) {
   const dropped = [];
   const permissions = (Array.isArray(answer?.permissions) ? answer.permissions : []).slice(0, 6).flatMap((s) => {
     const payees = (Array.isArray(s.payees) ? s.payees : []).filter((n) => {
-      const there = typeof n === "string" && n.trim().length > 1 && words.includes(plain(n.trim()));
-      if (!there) dropped.push(`a payee you never named (${String(n).slice(0, 30)})`);
+      const there = typeof n === "string" && n.trim().length > 1 && words.includes(plain(n.trim())) && !badAddress(n);
+      if (!there) dropped.push(`a payee you never named (${String(n).slice(0, 42)})`);
       return there;
     }).map(payee);
     const said = (n) => (typeof n === "number" && n > 0 && numbers.has(n) ? n : undefined);

@@ -9,12 +9,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { sandbox } from "../cli/mcp";
+import { check as draft } from "../src/agents/policy";
 import { Monitor, readWatchFile } from "../cli/watch";
 import { abis } from "../src/chain/grant";
 import { rpcChain } from "../src/chain/rpc";
 import { stopWith } from "../src/chain/stop";
 import { periodOf, toMoney } from "../src/lib/money";
-import { payee } from "../src/lib/payees";
+import { badAddress, payee } from "../src/lib/payees";
 import { linkOf, readLink } from "../src/lib/stop-link";
 import { Session } from "../src/session";
 import { Connect } from "../src/ui/Connect";
@@ -75,6 +76,8 @@ test("I-04. A real address fits in the box for payees", () => {
   const html = page(createElement(Policy, { session: s, state: s.state })); const box = /<input[^>]*aria-label="Add a payee to Rent"[^>]*>/.exec(html)[0];
   const most = Number(/maxlength="(\d+)"/i.exec(box)[1]); expect(payee(address.slice(0, most)).address).toBe(address);
   expect(readFileSync("src/ui/Policy.jsx", "utf8")).not.toMatch(/name\.slice\(0, 40\)/); // the same cut, a second time
+  expect(badAddress(address)).toBe(false); expect(badAddress("norte-estates")).toBe(false); expect(badAddress(address.slice(0, 41))).toBe(true); // a cut address is a mistake, not a name
+  expect(draft({ permissions: [{ label: "Rent", payees: [address.slice(0, 40)], anyone: false, limit: 5, period: "month" }] }, `Pay ${address} up to €5 a month`).permissions).toEqual([]); // nor from a model
 });
 
 describe("I-05. One log does not switch the monitor off", () => {
