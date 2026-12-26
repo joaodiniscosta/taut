@@ -7,7 +7,7 @@ import { Chase } from "./Chase";
 import { Hash } from "./Hash";
 import { Message, Steps, outcome } from "./Messages";
 import { Problem } from "./Policy";
-import { Guardian, Shop } from "./Shop";
+import { Approve, Guardian, Shop } from "./Shop";
 
 const Stop = ({ session, state }) => (["running", "attacking", "robbing", "buying", "insisting"].includes(state.busy) ? <button type="button" className="link" onClick={() => session.stop()}>Stop</button> : null);
 
@@ -39,6 +39,7 @@ export function Run({ session, state }) {
       </section>
       <Log state={state} />
       <Shop session={session} state={state} />
+      <Approve session={session} state={state} />
       <Guardian session={session} state={state} />
     </div>
   );

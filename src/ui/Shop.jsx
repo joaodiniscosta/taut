@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { isAddress } from "ethers";
 import { euro } from "../lib/money";
 import { CONTROLS, DEALS } from "../session";
 import { Hash } from "./Hash";
@@ -40,6 +42,26 @@ export function Guardian({ session, state }) {
         <p>A colleague, or a monitor that never sleeps. The guardian stops this policy with a signature, which costs nothing, and anybody can bring it to the contract. It cannot pay, approve or undo.</p>
       </div>
       <div>{stopped ? <p className="note">Stopped for good. Not even you can bring this policy back. Sign a new one to go on.</p> : mine ? <p>{guardian.address.slice(0, 8)}…{guardian.address.slice(-4)} is the guardian. {state.place.kind === "wallet" ? "Connect has the link to send." : "On a public test network, Connect has a link to send."}</p> : <div className="actions"><button type="button" className="button stop" disabled={closed || state.busy === "signing"} onClick={() => session.guardianStops()}>Stop it as the guardian</button></div>}</div>
+    </section>
+  );
+}
+
+/** An agent of the owner's own asks through its MCP client, and this is where the owner lets a payment through. */
+export function Approve({ session, state }) {
+  const asking = state.permissions.map((p, i) => ({ p, i })).filter(({ i }) => { const t = session.policy.grant.permissions[i]; return t.approvalAfter < t.limit; });
+  const [which, setWhich] = useState(asking[0]?.i ?? 0); const [to, setTo] = useState(""); const [amount, setAmount] = useState(""); const [done, setDone] = useState(null);
+  if (state.place.kind !== "wallet" || !asking.length || state.closed) return null; const { payees, anyone } = state.permissions[which]; const payee = anyone ? to.trim() : payees.find((x) => x.address === to)?.address ?? payees[0].address; const n = Number(amount.replace(",", "."));
+  const send = async (e) => { e.preventDefault(); setDone(null); const x = `${euro(n)} to ${payee}`; await session.approvePayment(which, payee, n); if (!session.state.problem) setDone(x); };
+  return (
+    <section className="shop approve">
+      <div><h2>Approve a payment</h2><p>When an agent outside this page asks for more than it may pay by itself, let that one payment through here. It is good once, for fifteen minutes, and the limit of the period still holds.</p></div>
+      <form onSubmit={send}>
+        <label>Permission<select value={which} onChange={(e) => { setWhich(Number(e.target.value)); setTo(""); }}>{asking.map(({ p, i }) => <option key={i} value={i}>{p.label}</option>)}</select></label>
+        <label>Payee{anyone ? <input value={to} placeholder="0x…" maxLength="42" spellCheck="false" onChange={(e) => setTo(e.target.value)} /> : <select value={payee} onChange={(e) => setTo(e.target.value)}>{payees.map((x) => <option key={x.address} value={x.address}>{x.name}, {x.address}</option>)}</select>}</label>
+        <label>Amount in euros<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+        <button className="button second" disabled={Boolean(state.busy) || !(n > 0) || !isAddress(payee)}>{state.busy === "approving" ? "Look at your wallet…" : "Approve once"}</button>
+        {done && <p className="small" role="status">Approved: {done}.</p>}
+      </form>
     </section>
   );
 }

@@ -249,6 +249,15 @@ export class Session {
   }
   /** Revokes or restores one permission. It works in the middle of anything: that is the point of it. */
   async revoke(i) { if (!this.current || this.state.live[i]?.revoked) return; const { label } = this.state.permissions[i]; const done = await this.#takesAway(`“${label}”`, () => this.deployment.revoke(this.policy, i), { actor: "Owner", action: "Revoked", permission: label }); await this.#refresh({ robbery: null, ...(done ? { problem: null } : {}) }); }
+  /** An agent outside this page cannot ask here, so the owner says what to let through: one payment, for fifteen minutes. */
+  approvePayment(i, payee, euros) {
+    return this.#busy("approving", async () => {
+      if (!this.current || this.state.closed || !isAddress(payee) || !(Number(euros) > 0)) throw friendly("Say who to pay and how much.");
+      const amount = toMoney(euros); const { label, payees } = this.state.permissions[i]; const to = payees.find((x) => x.address === getAddress(payee))?.handle ?? getAddress(payee);
+      const r = this.#note(await this.deployment.approve(this.policy, i, payee, amount), { actor: "Owner", action: "Approved a payment", to, amount, permission: label });
+      if (!r.ok) throw friendly("The payment was not approved: the network refused it."); await this.#refresh();
+    });
+  }
   /** The way out: ends every policy of the account at once. It cannot be undone, only signed again. */
   async revokeAll() { if (!this.state.signed || this.state.closed) return; this.stop(); if (await this.#takesAway("The policy", () => this.deployment.revokeAll(), { actor: "Owner", action: "Revoked everything" })) await this.#refresh({ robbery: null, closed: true, problem: null }); }
   /** The guardian signs, which costs nothing, and anybody brings it to the contract. It cannot be undone, not even by the owner. */

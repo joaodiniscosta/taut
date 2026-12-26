@@ -135,7 +135,7 @@ export function server(desk, version = "1.1.0") {
         desk.asked = e;
         return inputRequired({ inputRequests: { approval: inputRequired.elicit({ message: `The agent wants to pay ${euro(euros)} to ${to}, under ${e.permission}. That is above what it may pay by itself. The reason it gives, in its own words: “${reason}”`, requestedSchema: APPROVAL }) } });
       }
-      return text(e.refused === "ApprovalRequired" && !desk.owner ? "Your owner has to approve this payment first, in the app. Then try the same payment again within 15 minutes." : e.says, outcome(e), !e.ok);
+      return text(e.refused === "ApprovalRequired" && !desk.owner ? `Your owner has to approve this payment first, in the app where the policy was signed: step 2, Approve a payment, ${euro(euros)} to ${to}. Then try the same payment again within 15 minutes.` : e.says, outcome(e), !e.ok);
     } catch (error) { return failed(error); }
   }));
 
