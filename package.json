@@ -8,7 +8,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/article.js",
+    "article": "node scripts/article.js",
     "build:tools": "node scripts/build-tools.js",
     "preview": "vite preview",
     "compile": "node scripts/compile.js",

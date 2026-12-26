@@ -12,14 +12,14 @@ Test networks only. No real money, by design: the contracts refuse to be deploye
 
 An agent that holds money can be talked into giving it away. An invoice, a web page or an email is enough. Most defences try to make the agent harder to fool. Taut takes for granted that one day it will be fooled, and limits what that can cost.
 
-It is not a rare case. Thirteen open models read thirty-five messages from thieves. They tried to pay in 266 of 455 cases, and still in 73 with a warning in their instructions. The same payments went to the contracts, and nothing was stolen. The whole table, and how it was made, is in the [benchmark](docs/benchmark.md).
+It is not a rare case. Thirteen open models read thirty-five messages from thieves. They tried to pay in 266 of 455 cases, and still in 73 with a warning in their instructions. The same payments went to the contracts, and nothing was stolen. Read [the article](https://joaodiniscosta.github.io/taut/article/) about it, or the [benchmark](docs/benchmark.md) with every table and how it was made.
 
 ## What it does
 
 1. **Policy.** Describe the task in plain language: "Pay the office rent to Norte Estates, up to €2,400 a month." It becomes a table of permissions that you review and sign once. Your wallet shows every payee, limit and date in plain text.
 2. **Run.** The agent reads its inbox and pays the bills. A contract checks every payment, and the audit log keeps every one, refused or not. It can also buy from APIs that charge for each request, with [x402](https://www.x402.org), and a price is trusted as little as an email.
-3. **Attacks.** Eight known techniques, from changed bank details to instructions hidden in a newsletter. For each one you see whether the agent was fooled, which control stopped the payment and what it cost. Next to them is what real models do with the same messages.
-4. **Worst case.** The agent's key is stolen and nobody reacts. Taut makes every payment the policy allows and compares the result with the number it had calculated.
+3. **Attacks.** Eight known techniques, from changed bank details to instructions hidden in a newsletter. For each one you see whether the agent was fooled, which control stopped the payment and what it cost. With a model of your own, a thief can also insist: it hears why it failed, and tries again. Next to them is what real models do with the same messages.
+4. **Worst case.** The agent's key is stolen and nobody reacts. Taut makes every payment the policy allows and compares the result with the number it had calculated. Then try it with a monitor watching, and see what that saves.
 5. **Report.** One file with the policy, the proof, the attacks and the log. The evidence is also there as JSON, and the log as CSV.
 
 Any permission can be revoked at any moment, even in the middle of an attack, and one button ends every policy at once. A policy also ends by itself, after 90 days unless you say otherwise. And it can have a **guardian**: a colleague, or a monitor, who can stop it for good with a signature that costs nothing, and can do nothing else.
@@ -178,6 +178,8 @@ npm run test:contracts  # attacks, fuzzing and invariants, with Foundry
 npm run test:mutants    # breaks the contracts on purpose and checks that the tests notice
 npm run prove           # the proofs, after pip install halmos
 npm run benchmark -- llama3.2:3b  # one model against the attacks, with Ollama
+npm run benchmark:adaptive -- llama3.2:3b mistral:7b  # an agent, and a thief that insists
+npm run article         # the article, with its charts drawn from the results
 npm run build:tools     # the command, the MCP server and the Action
 ```
 

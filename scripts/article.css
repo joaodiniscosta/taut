@@ -1,0 +1,20 @@
+/* fonts */
+:root { --sheet: #e7ece6; --page: #f4f7f3; --ink: #14251f; --soft: #4b5f56; --hair: #d2dcd3; --limit: #f0d72a; --calc: #2a62b8; --pad: clamp(16px, 4vw, 44px); }
+* { box-sizing: border-box; }
+html { background: var(--page); -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--ink); font: 430 18px/1.6 "Saira Variable", "Bahnschrift", "DIN Alternate", sans-serif; }
+a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 3px; } a:hover { text-decoration-thickness: 3px; } :focus-visible { outline: 2.5px solid var(--calc); outline-offset: 3px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 20px; height: 58px; padding: 0 var(--pad); background: var(--sheet); border-bottom: 1.5px solid var(--ink); }
+.mark { font-size: 27px; font-weight: 700; letter-spacing: -.02em; text-decoration: none; } nav { display: flex; gap: 20px; font-size: 16px; font-weight: 520; }
+main { padding: clamp(36px, 7vw, 84px) var(--pad) 96px; } article { max-width: 760px; margin: 0 auto; }
+h1 { margin: 0; font-size: clamp(36px, 6.4vw, 62px); line-height: 1.04; font-weight: 660; letter-spacing: -.025em; text-wrap: balance; } .byline { margin: 18px 0 0; color: var(--soft); font-size: 16px; }
+h2 { margin: 64px 0 0; font-size: 29px; line-height: 1.15; font-weight: 620; letter-spacing: -.01em; text-wrap: balance; }
+p, ul { margin: 18px 0 0; max-width: 68ch; } ul { padding: 0; list-style: none; } li { padding-left: 20px; position: relative; } li + li { margin-top: 10px; } li::before { content: ""; position: absolute; left: 0; top: .72em; width: 9px; height: 2px; background: var(--ink); }
+ol { margin: 18px 0 0; padding: 0; max-width: 68ch; list-style: none; counter-reset: n; } ol > li { counter-increment: n; padding-left: 34px; } ol > li::before { content: counter(n); left: 0; top: 0; width: auto; height: auto; background: none; font-weight: 640; font-variant-numeric: tabular-nums; }
+strong { font-weight: 640; } p > strong:only-child { font-weight: 620; }
+pre { margin: 28px 0 0; font: inherit; } .letter { width: fit-content; max-width: 100%; padding: 26px 34px 28px 30px; background: #fff; border-left: 6px solid var(--limit); white-space: pre-wrap; font-size: 19px; line-height: 1.55; font-variant-numeric: tabular-nums; } .byline + .letter { margin-top: 44px; margin-bottom: 36px; }
+.command { padding: 14px 18px; background: var(--sheet); overflow-x: auto; white-space: pre; font-size: 16px; }
+.chart { display: block; margin: 6px 0 14px; } .chart svg { display: block; width: 100%; height: auto; font-family: inherit; } .chart.small { display: none; }
+.scroll { overflow-x: auto; margin: 22px 0 0; } table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; } th, td { padding: 9px 14px 9px 0; text-align: left; font-weight: 430; border-bottom: 1px solid var(--hair); } thead th { color: var(--soft); font-size: 15px; border-color: var(--ink); vertical-align: bottom; } tbody th { font-weight: 560; } .n { text-align: right; padding-right: 0; padding-left: 14px; }
+@media (max-width: 640px) { body { font-size: 17px; } h2 { margin-top: 52px; font-size: 25px; } .letter { font-size: 17px; padding: 20px 22px 22px 20px; } .chart.wide { display: none; } .chart.small { display: block; max-width: 420px; } }
+@media print { header { display: none; } main { padding: 0; } }
