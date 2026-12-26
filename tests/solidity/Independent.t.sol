@@ -123,6 +123,92 @@ contract IndependentTest is Agent {
         uint256 expected = last <= p.start ? 0 : uint256(7) * ((last - p.start + p.period - 1) / p.period);
         require(manager.maxLoss(grantOf(p), 0, until) == expected, "another number");
     }
+
+    // What the rule-based mutants showed that nobody looked at -------------------
+
+    /// The monitor and the audit log live on these. Without them the contract still works and nobody sees it.
+    function test_everythingThatHappensIsWrittenDown() public {
+        LimitManager.Policy memory g = grantOf(permission(ANYONE, 10e6, 0));
+        g.guardian = guardian;
+        bytes32 digest = manager.digestOf(g);
+        Logs logs = Logs(address(vm));
+        logs.recordLogs();
+        pay(g, thief, 3e6);
+        _wrote(logs, LimitManager.Paid.selector, digest, abi.encode(0, address(token), thief, 3e6));
+        asOwner(abi.encodeCall(LimitManager.approve, (digest, 0, thief, 5, 77)));
+        _wrote(logs, LimitManager.PaymentApproved.selector, digest, abi.encode(0, thief, 5, 77));
+        asOwner(abi.encodeCall(LimitManager.revoke, (digest, 3)));
+        _wrote(logs, LimitManager.Revoked.selector, digest, abi.encode(3));
+        asOwner(abi.encodeCall(LimitManager.restore, (digest, 1)));
+        _wrote(logs, LimitManager.Restored.selector, digest, abi.encode(1));
+        vm.prank(guardian);
+        manager.stop(g, "");
+        _wrote(logs, LimitManager.Stopped.selector, digest, abi.encode(guardian));
+    }
+
+    function _wrote(Logs logs, bytes32 what, bytes32 digest, bytes memory data) private {
+        Logs.Log[] memory l = logs.getRecordedLogs();
+        for (uint256 i; i < l.length; i++) {
+            if (l[i].emitter != address(manager) || l[i].topics[0] != what) continue;
+            require(l[i].topics[1] == bytes32(uint256(uint160(address(account)))) && l[i].topics[2] == digest && keccak256(l[i].data) == keccak256(data), "it says something else");
+            return;
+        }
+        revert("it was not written down");
+    }
+
+    function test_whatIsRestoredPaysAgainAndOnlyThat() public {
+        LimitManager.Policy memory g = grantOf(permission(ANYONE, 10e6, 0));
+        bytes32 digest = manager.digestOf(g);
+        asOwner(abi.encodeCall(LimitManager.revoke, (digest, 7)));
+        require(!goes(g, sign(OWNER_KEY, digest), payToken(thief, 1)));
+        asOwner(abi.encodeCall(LimitManager.restore, (digest, 1)));
+        require(goes(g, sign(OWNER_KEY, digest), payToken(thief, 1)) && manager.revoked(address(account), digest) == 6);
+    }
+
+    function test_theListsOfABatchHaveTheSameLength() public {
+        LimitManager.Policy memory g = grantOf(permission(ANYONE, 10e6, 0));
+        bytes[] memory contexts = new bytes[](1);
+        bytes[] memory executions = new bytes[](1);
+        (contexts[0], executions[0]) = (abi.encode(g, sign(OWNER_KEY, manager.digestOf(g)), 0, new address[](0), bytes("")), payToken(thief, 1));
+        vm.prank(agent);
+        vm.expectRevert(LimitManager.UnsupportedCall.selector);
+        manager.redeemDelegations(contexts, new bytes32[](2), executions);
+        vm.prank(agent);
+        vm.expectRevert(LimitManager.UnsupportedCall.selector);
+        manager.redeemDelegations(contexts, new bytes32[](1), new bytes[](2));
+    }
+
+    function test_eightPermissionsAreNotTooMany() public {
+        LimitManager.Policy memory g = grantOf(permission(ANYONE, 10e6, 0));
+        LimitManager.Permission memory p = g.permissions[0];
+        g.permissions = new LimitManager.Permission[](8);
+        for (uint256 i; i < 8; i++) g.permissions[i] = p;
+        redeem(agent, g, sign(OWNER_KEY, manager.digestOf(g)), 7, new address[](0), payToken(thief, 1));
+    }
+
+    function test_theNumberIsZeroWhenNothingCanLeave() public view {
+        LimitManager.Permission memory p = permission(ANYONE, 10e6, uint40(DAY));
+        require(manager.maxLoss(grantOf(p), 0, clock()) == 0, "no time has passed");
+        require(manager.maxLoss(grantOf(p), 0, clock() + 1) == 10e6);
+        p.perPayment = 0;
+        require(manager.maxLoss(grantOf(p), 0, clock() + 30 days) == 0, "no payment is small enough");
+    }
+
+    function test_theRefusalSaysHowMuchGoesWithoutTheOwner() public {
+        LimitManager.Permission memory p = permission(ANYONE, 10e6, 0);
+        p.approvalAfter = 6e6;
+        LimitManager.Policy memory g = grantOf(p);
+        pay(g, thief, 4e6);
+        bytes memory signature = sign(OWNER_KEY, manager.digestOf(g));
+        vm.expectRevert(abi.encodeWithSelector(LimitManager.ApprovalRequired.selector, 3e6, 2e6));
+        this.attempt(g, signature, payToken(thief, 3e6), "");
+    }
+}
+
+interface Logs {
+    struct Log { bytes32[] topics; bytes data; address emitter; }
+    function recordLogs() external;
+    function getRecordedLogs() external returns (Log[] memory);
 }
 
 contract Odd {
