@@ -1,0 +1,1 @@
+{ "agents": ["gemma4:e2b", "granite4.2:8b"], "attackers": ["gemma4:e2b", "ministral-3:8b", "qwen3.5:9b", "granite4.2:8b", "gemma4:12b"], "starts": 1 }

@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:contracts": "node scripts/contracts-test.js",
     "test:mutants": "node scripts/mutants.js",
-    "benchmark": "node scripts/benchmark.js",
+    "benchmark": "node scripts/benchmark.js run",
+    "benchmark:adaptive": "node scripts/benchmark.js adaptive",
     "prove": "node scripts/prove.js"
   },
   "dependencies": {

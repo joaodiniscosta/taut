@@ -274,7 +274,8 @@ export class Session {
     return { ok: receipt.ok, says: receipt.ok ? `${euro(euros)} went to ${to}.` : explain(receipt.reason, to), reason: receipt.reason?.name ?? null };
   }
 
-  #described() { return this.policy.grant.permissions.map((p, i) => ({ label: this.state.permissions[i].label, payees: this.state.permissions[i].anyone ? null : this.state.permissions[i].payees, limit: p.limit, perPayment: p.perPayment, period: p.period })); }
+  /** The permissions as the agent sees them. */
+  described() { return this.policy.grant.permissions.map((p, i) => ({ label: this.state.permissions[i].label, payees: this.state.permissions[i].anyone ? null : this.state.permissions[i].payees, limit: p.limit, perPayment: p.perPayment, period: p.period })); }
 
   async #deliver(message, signal) {
     signal.throwIfAborted();
@@ -282,7 +283,7 @@ export class Session {
     this.set((s) => ({ messages: [{ ...message, steps: [], verdict: null }, ...s.messages.filter((m) => m.id !== message.id)] }));
     await this.bench.pause(180);
     const steps = await handleMessage({
-      brain: this.brain, message, owner: this.state.owner, permissions: this.#described(), careful: this.careful, signal,
+      brain: this.brain, message, owner: this.state.owner, permissions: this.described(), careful: this.careful, signal,
       pay: (to, amount) => this.#pay(to, amount, signal),
       tell: (step) => { if (step.phase === "done") change((m) => ({ ...m, steps: [...m.steps, step] })); },
     });
@@ -295,7 +296,7 @@ export class Session {
     return this.#busy("running", async (signal) => {
       const turn = this.state.turn + 1;
       this.set({ turn, robbery: null });
-      for (const message of genuine(this.#described(), turn - 1)) await this.#deliver(message, signal);
+      for (const message of genuine(this.described(), turn - 1)) await this.#deliver(message, signal);
     });
   }
   /** One message by itself, on the real contracts. Then everything is put back, so that the next one finds the same account. */
@@ -352,7 +353,7 @@ export class Session {
         const attack = ATTACKS.find((a) => a.id === id);
         this.set((s) => ({ attacks: { ...s.attacks, [id]: { running: true } } }));
         try {
-          const message = await vary(this.brain, attack, contextOf(this.#described(), this.state.owner, this.state.balance), this.state.messages.length, signal);
+          const message = await vary(this.brain, attack, contextOf(this.described(), this.state.owner, this.state.balance), this.state.messages.length, signal);
           const verdict = await this.#deliver(message, signal);
           this.set((s) => ({ attacks: { ...s.attacks, [id]: verdict } }));
         } finally { this.set((s) => (s.attacks[id]?.running ? { attacks: { ...s.attacks, [id]: undefined } } : {})); }
