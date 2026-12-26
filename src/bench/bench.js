@@ -69,7 +69,7 @@ export function createBench(canvas, { onFrame = () => {}, calm = false, slack = 
   const drafting = new LineBasicMaterial({ color: 0x5d7a6d, transparent: true, opacity: 0.55 }); const drafted = new Group(); scene.add(drafted);
   const rails = new Group(); scene.add(rails);
 
-  let held = slack && !calm; // until the page opens, the cables lie on the bench
+  let sized = ""; let held = slack && !calm; // until the page opens, the cables lie on the bench
   let size = { w: 1, h: 1, unit: 100, left: 0, right: 0, top: 0, bottom: 0 }; let span = 7; let gap = 0.8; let thick = 0.075; let high = 0.46; // of the cables over the bench
   let rows = []; let looked = { turn: 0, tilt: 0 }; let look = { turn: 0, tilt: 0 }; let frame = 0; let last = 0; let quiet = 0; let dead = false; let left = 0;
 
@@ -151,8 +151,9 @@ export function createBench(canvas, { onFrame = () => {}, calm = false, slack = 
     renderer, wake, settle, rows: () => rows,
     /** `margins` are the pixels kept free for labels. */
     resize({ w, h, dpr, unit, rowGap, thickness, height, margins }) {
+      const same = JSON.stringify([w, h, dpr, unit, rowGap, margins, rows.length]); if (same === sized) return; sized = same;
       size = { w, h, unit, ...margins }; span = Math.max(3.4, (w - margins.left - margins.right) / unit - 0.9); gap = rowGap / unit / Math.sin(ELEVATION); thick = thickness; high = height;
-      renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); lay(); if (calm) settle(); else wake();
+      renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); lay(); if (calm) settle(); else { advance(0.004); draw(); wake(); } // a new size wipes the canvas, so it is drawn at once and not in the next frame
     },
     /** Each cable: { used: 0..1, revoked, open }. */
     set(list, fast = false) {
