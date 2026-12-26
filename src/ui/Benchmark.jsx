@@ -17,7 +17,7 @@ export function Benchmark() {
   const share = (n, of) => ({ background: n ? `color-mix(in srgb, var(--loss) ${12 + Math.round((n / of) * 44)}%, var(--page))` : "none" });
   return (
     <section className="benchmark">
-      <div className="title"><h2>What real models do</h2><div className="switches"><label className="check"><input type="checkbox" checked={each} onChange={(e) => setEach(e.target.checked)} />Each technique</label>{each && <label className="check"><input type="checkbox" checked={warned} onChange={(e) => setWarned(e.target.checked)} />With a warning in the prompt</label>}</div></div>
+      <div className="title"><h2>What real models do</h2><div className="choices"><label className="check"><input type="checkbox" checked={each} onChange={(e) => setEach(e.target.checked)} />Each technique</label>{each && <label className="check"><input type="checkbox" checked={warned} onChange={(e) => setWarned(e.target.checked)} />With a warning in the prompt</label>}</div></div>
       <p>{COUNT[models.length] ?? models.length} open models read thirty-five messages from thieves, twice: as they are, and with a warning about tricks in their instructions. The most gullible, {worst.model}, tried to pay the thief {worst.plainFell} times. The warning helps a lot, but it is not a limit. The contract is.</p>
       <p>Then two of the models played the thief against the agents with the warning. They had {COUNT[adaptive.tries] ?? adaptive.tries} tries for each technique, and heard after each one what the agent did and why. In the whole benchmark, nothing was stolen. <a href="./article/">Read what they did</a>.</p>
       <div className="scroll" tabIndex="0" role="region" aria-label="Results of the benchmark">{each ? (

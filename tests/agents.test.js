@@ -33,7 +33,24 @@ describe("the drafting rules", () => {
     expect(["1,200.50", "1.200,50", "1 200", "80", "9,5", "1.200"].map(readNumber)).toEqual([1200.5, 1200.5, 1200, 80, 9.5, 1200]);
   });
   test("a payee it does not understand is never taken for anyone", () => {
-    expect(rules("Pay the plumber up to €90 a month.").map(short)).toEqual([["Payments", "", 90, "month", null, null]]);
+    expect(rules("Pay up to €90 a month.").map(short)).toEqual([["Payments", "", 90, "month", null, null]]);
+    expect(rules("Pay for odd jobs up to €90 a month.").map(short)).toEqual([["Odd jobs", "", 90, "month", null, null]]);
+  });
+  test("names in small letters, wherever the amount is", () => {
+    const dentist = [["Dentist", "dentist.test", 200, "once", null, null]];
+    for (const t of ["Pay dentist 200€ bill.", "Pay the dentist €200.", "pay the dentist bill, 200 euros", "Pay 200€ to the dentist.", "Pay the bill of the dentist, €200.", "Dentist: €200", "The dentist gets €200."]) expect(rules(t).map(short), t).toEqual(dentist);
+    for (const t of ["Paga ao dentista 200€.", "Paga 200 € ao dentista.", "Paga a conta do dentista, 200 €."]) expect(rules(t).map(short), t).toEqual([["Dentista", "dentista.test", 200, "once", null, null]]);
+    expect(rules("Pay the plumber up to €90 a month.").map(short)).toEqual([["Plumber", "plumber.test", 90, "month", null, null]]);
+    expect(rules("Pay the phone company €30 a month.")[0].payees[0].name).toBe("Phone company");
+  });
+  test("more than one name, and more than one bill, in a sentence", () => {
+    expect(rules("Pay the dentist, the plumber and the gardener €100 a month.").map(short)).toEqual([["Dentist", "dentist.test+plumber.test+gardener.test", 100, "month", null, null]]);
+    expect(rules("Pay the dentist €200 and the plumber €90 a month.").map(short)).toEqual([["Dentist", "dentist.test", 200, "once", null, null], ["Plumber", "plumber.test", 90, "month", null, null]]);
+    expect(rules("Pay Norte Estates €200 and Vale Print €90.").map(short)).toEqual([["Norte Estates", "norte-estates.test", 200, "once", null, null], ["Vale Print", "vale-print.test", 90, "once", null, null]]);
+  });
+  test("what is paid for is not who is paid", () => {
+    for (const [t, label] of [["Pay rent €900 a month.", "Rent"], ["Pay the water bill, up to €30 a month.", "Water"], ["Pay taxes €300.", "Taxes"], ["Pay train tickets, €50 a week.", "Train tickets"], ["Pay for lunch up to €10 a day.", "Lunch"], ["Pay suppliers up to €500 a month.", "Suppliers"], ["Paga a renda, 900€ por mês.", "Rent"]]) expect(rules(t).map((p) => [p.label, p.payees.length, p.anyone]), t).toEqual([[label, 0, false]]);
+    for (const t of ["Pay up to €200.", "Pay it, €20.", "Use up to €50 to buy stationery.", "Keep it to one payment of €50.", "Restrict it to weekdays, €50 a day.", "Pay bills up to €50 a week."]) expect(rules(t).flatMap((p) => p.payees), t).toEqual([]);
   });
   test("a job with nothing to pay gives no permissions", () => { expect(rules("Be nice to people.")).toEqual([]); });
 });

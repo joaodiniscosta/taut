@@ -34,7 +34,7 @@ export function Bench({ session, state, stage }) {
         const narrow = el.clientWidth < 760; spots.current = places; const leftmost = Math.min(...places.map((p) => p.left[0])); const rightmost = Math.max(...places.map((p) => p.right[0]));
         places.forEach((p, i) => {
           const l = lefts.current[i]; const r = rights.current[i]; if (!l || !r) return;
-          if (narrow) { l.style.transform = `translate(16px, ${(p.cable[1] - 18).toFixed(1)}px) translateY(-100%)`; r.style.transform = `translate(${el.clientWidth - 16}px, ${(p.cable[1] - 18).toFixed(1)}px) translate(-100%, -100%)`; } else { l.style.transform = `translate(${(leftmost - 14).toFixed(1)}px, ${p.left[1].toFixed(1)}px) translate(-100%, -50%)`; r.style.transform = `translate(${(rightmost + 26).toFixed(1)}px, ${p.right[1].toFixed(1)}px) translateY(-50%)`; }
+          if (narrow) { l.style.removeProperty("--room"); r.style.removeProperty("--room"); l.style.transform = `translate(16px, ${(p.cable[1] - 18).toFixed(1)}px) translateY(-100%)`; r.style.transform = `translate(${el.clientWidth - 16}px, ${(p.cable[1] - 18).toFixed(1)}px) translate(-100%, -100%)`; } else { l.style.transform = `translate(${(leftmost - 14).toFixed(1)}px, ${p.left[1].toFixed(1)}px) translate(-100%, -50%)`; l.style.setProperty("--room", `${Math.max(60, Math.round(leftmost - 24))}px`); r.style.setProperty("--room", `${Math.max(90, Math.round(el.clientWidth - rightmost - 26 - 12 - (r.querySelector(".link") && el.clientWidth > 1240 ? 72 : 0)))}px`); r.style.transform = `translate(${(rightmost + 26).toFixed(1)}px, ${p.right[1].toFixed(1)}px) translateY(-50%)`; }
         });
       } });
       const measure = () => {

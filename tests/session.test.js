@@ -84,9 +84,9 @@ test("money for anyone can be stolen by anyone, and the number says so before it
 
 test("nothing is signed while a permission has no payee or no limit", async () => {
   const s = await open();
-  s.set({ job: "Pay the plumber up to €90 a month." });
+  s.set({ job: "Pay for odd jobs up to €90 a month." });
   await s.draft(); await s.sign();
-  expect([s.state.signed, s.state.problem]).toEqual([false, "Say who “Payments” can pay."]);
+  expect([s.state.signed, s.state.problem]).toEqual([false, "Say who “Odd jobs” can pay."]);
   const { id } = s.state.permissions[0];
   s.edit(id, { payees: [payee("Sr. Costa")], limit: 0 });
   expect(s.missing()).toMatch(/limit/);

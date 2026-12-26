@@ -100,7 +100,7 @@ export function createBench(canvas, { onFrame = () => {}, calm = false } = {}) {
       if (r.rope.fresh && r.rope.cut) { r.rope.lay(r.x0, r.stopAt - 0.6, 0.1); r.rope.fresh = false; }
       // Centre lines, long and short dashes, and a scale under the rod.
       for (let q = -x - 0.55; q < x + 0.55; q += 0.42) { line(q, z, Math.min(q + 0.27, x + 0.55), z); line(q + 0.325, z, q + 0.365, z); }
-      for (let k = 0; k <= 10; k++) { const q = r.stopAt - TRAVEL + (k / 10) * TRAVEL; line(q, z + 0.27, q, z + (k % 5 ? 0.32 : 0.36)); } line(r.stopAt - TRAVEL, z + 0.27, r.stopAt, z + 0.27);
+      if (size.left >= 0) for (let k = 0; k <= 10; k++) { const q = r.stopAt - TRAVEL + (k / 10) * TRAVEL; line(q, z + 0.27, q, z + (k % 5 ? 0.32 : 0.36)); } if (size.left >= 0) line(r.stopAt - TRAVEL, z + 0.27, r.stopAt, z + 0.27); // on a phone the next label is there
     });
     const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(lines), 3)); drafted.add(new LineSegments(g, drafting));
     const s = sun.shadow.camera; const reach = Math.max(half + 1.8, depth / 2 + 2.4); s.left = -reach; s.right = reach; s.top = depth / 2 + 3; s.bottom = -depth / 2 - 3; s.near = 1; s.far = 24; s.updateProjectionMatrix();
