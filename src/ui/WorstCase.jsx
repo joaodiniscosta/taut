@@ -35,6 +35,19 @@ export function Exposure({ session, state }) {
   );
 }
 
+/** The same robbery with a monitor in front of the chain. */
+function Watched({ robbery }) {
+  const { alarm, taken, expected, refused } = robbery; const minutes = Math.max(1, Math.round((robbery.stopped - alarm?.at) / 60));
+  if (!alarm) return <p className="note">The monitor noticed nothing that it stops for, and the thief took {euro(taken)}. Its rules look for what is not normal, and this could have been a normal day. That is why the limit does not depend on it.</p>;
+  return (
+    <>
+      <dl className="score" role="status"><div><dt>Without a monitor</dt><dd>{euro(expected)}</dd></div><div><dt>Taken before the stop</dt><dd className="warn">{euro(taken)}</dd></div><div><dt>Saved</dt><dd>{euro(expected - taken)}</dd></div></dl>
+      <p>The alarm went off at payment {alarm.payments}. {alarm.says} {minutes === 1 ? "A minute" : `${minutes} minutes`} later the guardian had stopped the policy, and the next payment was {refused === "PolicyStopped" ? "refused" : "refused by another control"}.</p>
+      <p className="note">A monitor saves what opens later. What was open when the thief came was gone before anybody could react, and a patient thief stays below its rules. The number at the top is what holds without it.</p>
+    </>
+  );
+}
+
 export function WorstCase({ session, state }) {
   const { robbery, permissions, balance } = state; const worst = session.worst(); const until = session.until(); const days = Math.round((until - state.now) / 86400);
   const { permissions: terms } = session.policy.grant; const usage = session.usage(); const sum = worst.parts.reduce((n, x) => n + x, 0n);
@@ -43,11 +56,12 @@ export function WorstCase({ session, state }) {
       <section>
         <h2>The agent’s key is stolen</h2>
         <p>A thief has it, knows the policy, and has {days === 1 ? "a day" : `${days} days`} while nobody does anything. This makes every payment the policy allows, on the real contracts{state.place.kind === "wallet" ? ", in an exact copy inside this page" : ""}.</p>
-        <div className="actions"><button type="button" className="button" disabled={Boolean(state.busy)} onClick={() => session.rob()}>{state.busy === "robbing" ? "Robbing…" : robbery?.done ? "Rob it again" : "Rob the account"}</button>{state.busy === "robbing" && <button type="button" className="link" onClick={() => session.stop()}>Stop</button>}</div>
+        <div className="actions"><button type="button" className="button" disabled={Boolean(state.busy)} onClick={() => session.rob()}>{state.busy === "robbing" ? "Robbing…" : robbery?.done ? "Rob it again" : "Rob the account"}</button>{state.busy !== "robbing" && session.guardable && <button type="button" className="link" disabled={Boolean(state.busy)} onClick={() => session.rob({ watched: true })}>With a monitor watching</button>}{state.busy === "robbing" && <button type="button" className="link" onClick={() => session.stop()}>Stop</button>}</div>
         <Problem state={state} />
-        {robbery?.done && <dl className="score" role="status"><div><dt>{robbery.complete ? "Calculated before" : "Calculated so far"}</dt><dd>{euro(robbery.expected)}</dd></div><div><dt>Really taken</dt><dd>{euro(robbery.taken)}</dd></div><div><dt>With an ordinary key</dt><dd className="warn">{euro(robbery.held)}</dd></div></dl>}
-        {robbery?.done && <p>{robbery.payments === 0 ? "There was nothing to take." : !robbery.complete ? `The policy allows ${robbery.planned.toLocaleString("en-GB")} payments, too many to make here. The first ${robbery.payments.toLocaleString("en-GB")} took exactly what was calculated for them. It was a trial, so the money is back.` : `${robbery.payments} payment${robbery.payments === 1 ? "" : "s"} went through, and one cent more was refused. It was a trial, so the money is back.`}</p>}
-        <p className="small">A stolen agent identity is what the OWASP Top 10 for Agentic Applications calls Identity and Privilege Abuse (ASI03).</p>
+        {robbery?.done && robbery.watched && <Watched robbery={robbery} />}
+        {robbery?.done && !robbery.watched && <dl className="score" role="status"><div><dt>{robbery.complete ? "Calculated before" : "Calculated so far"}</dt><dd>{euro(robbery.expected)}</dd></div><div><dt>Really taken</dt><dd>{euro(robbery.taken)}</dd></div><div><dt>With an ordinary key</dt><dd className="warn">{euro(robbery.held)}</dd></div></dl>}
+        {robbery?.done && !robbery.watched && <p>{robbery.payments === 0 ? "There was nothing to take." : !robbery.complete ? `The policy allows ${robbery.planned.toLocaleString("en-GB")} payments, too many to make here. The first ${robbery.payments.toLocaleString("en-GB")} took exactly what was calculated for them. It was a trial, so the money is back.` : `${robbery.payments} payment${robbery.payments === 1 ? "" : "s"} went through, and one cent more was refused. It was a trial, so the money is back.`}</p>}
+        <p className="small">A stolen agent identity is what the OWASP Top 10 for Agentic Applications calls Identity and Privilege Abuse (ASI03).{!session.guardable && " With a guardian, chosen in step 1, you can also see what a monitor saves."}</p>
       </section>
       <section>
         <Exposure session={session} state={state} />

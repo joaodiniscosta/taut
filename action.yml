@@ -30,7 +30,7 @@ inputs:
     description: The most that a change may add to the worst case of a policy, in euros. Empty means no limit.
     default: ""
   comment:
-    description: Whether to write the comparison as a comment on the pull request. The job needs the permission "pull-requests: write".
+    description: 'Whether to write the comparison as a comment on the pull request. The job needs the permission "pull-requests: write".'
     default: "false"
   github-token:
     description: The token used to read the policy before the change, and to comment.

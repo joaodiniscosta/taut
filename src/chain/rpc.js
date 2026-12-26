@@ -24,7 +24,7 @@ export async function rpcChain(url, expected, { timeout = 30_000 } = {}) {
       try { await provider.call({ from: who.address, to, data, value }); } catch (e) { if (e.code !== "CALL_EXCEPTION") throw e; return { hash: null, ok: false, gas: 0, error: e.data ?? "0x", block: await provider.getBlockNumber(), time: await chain.now() }; }
       const response = await who.connect(provider).sendTransaction({ to, data, value }); let r;
       try { r = await response.wait(1, 180_000); } catch (e) { if (!e.receipt) throw e; r = e.receipt; }
-      return { hash: r.hash, block: r.blockNumber, time: await chain.now(), ok: r.status === 1, gas: Number(r.gasUsed), error: r.status === 1 ? null : "0x" };
+      return { hash: r.hash, block: r.blockNumber, created: r.contractAddress, time: await chain.now(), ok: r.status === 1, gas: Number(r.gasUsed), error: r.status === 1 ? null : "0x" };
     },
     close: () => provider.destroy(),
   };

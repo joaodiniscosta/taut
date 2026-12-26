@@ -20,7 +20,7 @@ export function Headline({ session, state }) {
   if (robbery) return (
     <div className="headline" role="status">
       <strong className={robbery.done ? "" : "loss"}><Counting value={fromMoney(robbery.taken)} /></strong>
-      <p>{!robbery.done ? `taken by day ${robbery.series.at(-1).day}.` : robbery.complete ? "was all a thief could take with the agent’s key." : `taken by the first ${robbery.payments.toLocaleString("en-GB")} payments, ${robbery.taken === robbery.expected ? "as calculated" : `not the ${euro(robbery.expected)} calculated`}.`} <span>{robbery.complete ? `The calculation said ${euro(robbery.promised)}.` : `All of them would take ${euro(robbery.promised)}.`}</span></p>
+      <p>{!robbery.done ? `taken by day ${robbery.series.at(-1).day}.` : robbery.watched && robbery.alarm ? "is what the thief had when the monitor stopped the agent." : robbery.complete ? "was all a thief could take with the agent’s key." : `taken by the first ${robbery.payments.toLocaleString("en-GB")} payments, ${robbery.taken === robbery.expected ? "as calculated" : `not the ${euro(robbery.expected)} calculated`}.`} <span>{robbery.watched && robbery.alarm ? `Without it, ${euro(robbery.expected)}.` : robbery.complete ? `The calculation said ${euro(robbery.promised)}.` : `All of them would take ${euro(robbery.promised)}.`}</span></p>
     </div>
   );
   return (

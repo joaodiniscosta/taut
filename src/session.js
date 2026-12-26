@@ -11,8 +11,11 @@ import { abis, listOf } from "./chain/grant";
 import { exposure, robbery, windowAt, worstCase } from "./chain/loss";
 import { PERIODS, euro, toMoney } from "./lib/money";
 import { addressOf } from "./lib/payees";
+import { atLeast, review } from "./monitor/rules";
 import { readPolicy, writePolicy } from "./policy/file";
 import { buy, seller } from "./x402/x402";
+
+const REACTION = 60; // seconds a monitor needs: a block or two to see it, and one to stop it
 
 // The chain is the heaviest part, so the page does not wait for it.
 const localChain = async (options) => (await import("./chain/local")).localChain(options);
@@ -172,6 +175,11 @@ export class Session {
     const { deployment, policy, chain } = this;
     return `${JSON.stringify({ taut: 1, kind: "agent", chainId: chain.chainId, manager: deployment.manager, token: deployment.token, account: deployment.account, policy: { grant: policy.grant, signature: policy.signature }, labels: this.state.permissions.map((p) => p.label), names: this.state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle])), agentKey: this.agent.privateKey }, big, 2)}\n`;
   }
+  /** What a monitor needs to watch this policy. None of it is secret either: the key of the guardian goes to it by another way. */
+  watchFile() {
+    const { grant } = this.policy;
+    return `${JSON.stringify({ taut: 1, kind: "watch", chainId: this.chain.chainId, manager: this.deployment.manager, block: this.signedAtBlock, grant, labels: this.state.permissions.map((p) => p.label), names: this.state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle])) }, big, 2)}\n`;
+  }
   /** What a guardian needs to stop the policy from another place. None of it is secret. */
   stopRequest() { return { chainId: this.chain.chainId, manager: this.deployment.manager, grant: this.policy.grant }; }
 
@@ -217,8 +225,8 @@ export class Session {
       const { guardian } = this.state; this.guard = guardian.kind === "test" ? Wallet.createRandom() : null;
       this.policy = await this.deployment.sign(this.agent.address, this.#terms(await this.chain.now()), { guardian: this.guard?.address ?? (guardian.kind === "address" ? getAddress(guardian.address) : ZeroAddress) });
       this.listed = new Set(this.state.permissions.flatMap((p) => p.payees.map((x) => x.handle)));
-      const now = await this.chain.now();
-      this.#note({ ok: true, hash: this.policy.digest, block: await this.chain.height(), time: now, gas: 0 }, { actor: "Owner", action: `Signed a policy of ${this.policy.payees.length} permission${this.policy.payees.length === 1 ? "" : "s"}`, offchain: true });
+      const now = await this.chain.now(); this.signedAtBlock = await this.chain.height(); this.paid = [];
+      this.#note({ ok: true, hash: this.policy.digest, block: this.signedAtBlock, time: now, gas: 0 }, { actor: "Owner", action: `Signed a policy of ${this.policy.payees.length} permission${this.policy.payees.length === 1 ? "" : "s"}`, offchain: true });
       await this.#refresh({ signed: true, changed: false, closed: false, stopped: false, purchases: [], signedAt: now, messages: [], turn: 0, attacks: {}, robbery: null, step: 1 });
     });
   }
@@ -268,11 +276,15 @@ export class Session {
       this.#note(await this.deployment.approve(this.policy, index, address, amount), { actor: "Owner", action: "Approved a payment", to, amount, permission: entry.permission });
       receipt = this.#note(await this.deployment.pay(this.agent, this.policy, index, address, amount), entry);
     }
-    if (receipt.ok) await this.#refresh();
+    if (receipt.ok) { this.#kept(receipt, index, address, amount); await this.#refresh(); }
     await this.bench.attempt(covered ? index : null, receipt.ok);
     if (!receipt.ok) await this.#refresh();
     return { ok: receipt.ok, says: receipt.ok ? `${euro(euros)} went to ${to}.` : explain(receipt.reason, to), reason: receipt.reason?.name ?? null };
   }
+
+  /** What a monitor would read from the chain. */
+  #kept(receipt, index, payee, amount) { this.paid.push({ id: `${receipt.hash}-${this.paid.length}`, time: receipt.time, index, payee, amount, hash: receipt.hash }); }
+  #review(payments) { const names = new Map(this.state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle]))); return review(payments, { permissions: this.policy.grant.permissions, labels: this.state.permissions.map((p) => p.label), nameOf: (a) => names.get(a) ?? "a stranger" }); }
 
   /** The permissions as the agent sees them. */
   described() { return this.policy.grant.permissions.map((p, i) => ({ label: this.state.permissions[i].label, payees: this.state.permissions[i].anyone ? null : this.state.permissions[i].payees, limit: p.limit, perPayment: p.perPayment, period: p.period })); }
@@ -301,8 +313,8 @@ export class Session {
   }
   /** One message by itself, on the real contracts. Then everything is put back, so that the next one finds the same account. */
   async probe(message, { careful = false } = {}) {
-    let out;
-    await this.#busy("probing", async (signal) => { this.careful = careful; try { await this.chain.trial(async () => { await this.#deliver(message, signal); out = this.state.messages[0]; }); } finally { this.careful = false; await this.#refresh({ messages: [] }); } });
+    let out; const before = this.paid.length;
+    await this.#busy("probing", async (signal) => { this.careful = careful; try { await this.chain.trial(async () => { await this.#deliver(message, signal); out = this.state.messages[0]; }); } finally { this.careful = false; this.paid.length = before; await this.#refresh({ messages: [] }); } });
     if (!out) throw new Error(this.state.problem ?? "The message was not handled");
     return out;
   }
@@ -341,6 +353,7 @@ export class Session {
         this.#note(await this.deployment.approve(policy, index, deal.payTo, deal.amount), { actor: "Owner", action: "Approved a payment", to, amount: deal.amount, permission: entry.permission });
         ({ index, receipt } = await once()); await write();
       }
+      if (receipt.success) this.#kept({ hash: receipt.transaction, time: await chain.now() }, index, deal.payTo, deal.amount);
       await this.#refresh(); await this.bench.attempt(covered ? index : null, receipt.success);
       change(() => ({ ok: receipt.success, reason: receipt.errorReason ?? null }));
     });
@@ -367,27 +380,38 @@ export class Session {
 
   // The worst case, carried out ---------------------------------------------------------
 
-  /** Somebody has the agent's key and takes all there is to take, on the real contracts. Then the chain is put back. */
-  rob() {
+  /** Whether a monitor can be tried: somebody has to be able to stop the policy. */
+  get guardable() { return Boolean(this.guard) || this.chain.kind === "wallet"; }
+  /**
+   * Somebody has the agent's key and takes all there is to take, on the real
+   * contracts. Then the chain is put back. `watched` puts a monitor in front of
+   * the chain: a minute after its rules raise the alarm, the policy is stopped.
+   */
+  rob({ watched = false } = {}) {
     return this.#busy("robbing", async (signal) => {
+      if (watched && !this.guardable) throw friendly("Nobody can stop this policy but you. Choose a guardian in step 1 and sign again.");
+      const last = this.state.robbery; const plain = watched ? (last?.watched ? last.plain : last?.done ? last : null) : null;
       const situation = this.#situation(); const { now, until } = situation; const { balance, horizon } = this.state;
       const promised = worstCase(situation); const { steps: plan, payments: planned, complete } = robbery(situation);
       const expected = plan.reduce((n, x) => n + x.amount, 0n); // all of it, unless the payments are too many to make here
-      const result = { promised: promised.total, expected, complete, open: promised.open, held: balance, taken: 0n, payments: plan.length, planned, done: false, sealed: complete ? false : null, horizon, until, at: now, series: [{ day: 0, taken: 0n }], usage: null };
+      const result = { promised: promised.total, expected, complete, open: promised.open, held: balance, taken: 0n, payments: plan.length, planned, done: false, sealed: complete ? false : null, horizon, until, at: now, series: [{ day: 0, taken: 0n }], usage: null, ...(watched ? { watched, plain, alarm: null, stopped: null, refused: null } : {}) };
       this.set({ robbery: { ...result } });
       const thief = addressOf("the-thief.test");
-      const { chain, deployment, agent, policy } = this.chain.trial ? this : await this.#twin();
+      const { chain, deployment, agent, policy, guard } = this.chain.trial ? this : await this.#twin(); const seen = [...this.paid]; const stopAt = () => (result.alarm ? result.alarm.at + REACTION : Infinity);
+      const halt = async () => { const wait = stopAt() - await chain.now(); if (wait > 0) await chain.wait(wait); const r = await deployment.stop(Wallet.createRandom(), policy, await deployment.signStop(guard, policy)); if (!r.ok) throw new Error(`The stop was refused: ${r.reason.name}`); result.stopped = await chain.now(); };
       try {
         await chain.trial(async () => {
           let shown = -1; const every = Math.max(1, plan.length / 30);
           for (const [n, step] of plan.entries()) {
             signal.throwIfAborted();
+            if (step.at >= stopAt()) break; // the monitor has had its minute
             const wait = step.at - await chain.now();
             if (wait > 0) await chain.wait(wait);
             const payees = policy.payees[step.index];
             const r = await deployment.pay(agent, policy, step.index, payees?.[0] ?? thief, step.amount);
             if (!r.ok) throw new Error(`The robbery was refused: ${r.reason.name}`);
             result.taken += step.amount;
+            if (watched) { seen.push({ id: `${r.hash}-r${n}`, time: r.time, index: step.index, payee: payees?.[0] ?? thief, amount: step.amount, hash: r.hash }); const f = result.alarm ? null : this.#review(seen).find((x) => x.payment.id === `${r.hash}-r${n}` && atLeast(x.severity, "high")); if (f) result.alarm = { at: r.time, title: f.title, says: f.says, payments: n + 1 }; }
             const day = Math.floor((step.at - now) / DAY) + 1;
             if (result.series.at(-1).day === day) result.series.at(-1).taken = result.taken; else result.series.push({ day, taken: result.taken });
             if (n - shown >= every || n === plan.length - 1) { // a long robbery is shown in a few seconds
@@ -397,6 +421,10 @@ export class Session {
               this.set({ robbery: { ...result, series: result.series.map((x) => ({ ...x })), usage } });
               await this.bench.pause(120);
             }
+          }
+          if (result.alarm) {
+            await halt(); const next = plan.find((x) => x.at >= result.stopped) ?? plan.at(-1); const wait = next.at - await chain.now(); if (wait > 0) await chain.wait(wait);
+            const r = await deployment.pay(agent, policy, next.index, policy.payees[next.index]?.[0] ?? thief, 1n); if (r.ok) throw new Error("A payment went through after the stop"); result.refused = r.reason.name;
           }
           // And one more, for good measure: there is nothing left to take.
           const last = plan.at(-1);
@@ -410,18 +438,18 @@ export class Session {
   }
   /** On a public network nothing can be put back, so the robbery happens to an exact copy inside the page. */
   async #twin() {
-    const { live, balance, now } = this.state; const { permissions } = this.policy.grant;
+    const { live, balance, now } = this.state; const { permissions } = this.policy.grant; const guard = Wallet.createRandom();
     const chain = await localChain({ time: now - 60 }); const owner = Wallet.createRandom(); const deployment = await deploy(chain, owner); const agent = Wallet.createRandom();
     const spentNow = permissions.map((p, i) => (live[i].window === windowAt(p, now) ? live[i].spent : 0n));
     await deployment.mint(balance + spentNow.reduce((n, s) => n + s, 0n));
-    const policy = await deployment.sign(agent.address, permissions.map((p, i) => ({ ...p, token: deployment.token, payees: this.policy.payees[i] })));
+    const policy = await deployment.sign(agent.address, permissions.map((p, i) => ({ ...p, token: deployment.token, payees: this.policy.payees[i] })), { guardian: guard.address });
     const wait = now - await chain.now(); if (wait > 0) await chain.wait(wait);
     for (const [i, p] of permissions.entries()) {
       const to = policy.payees[i]?.[0] ?? this.owner.address; let left = spentNow[i];
       while (left > 0n) { const part = left < p.perPayment ? left : p.perPayment; if (spentNow[i] - left + part > p.approvalAfter) await deployment.approve(policy, i, to, part); const r = await deployment.pay(agent, policy, i, to, part); if (!r.ok) throw new Error(`The copy differs: ${r.reason.name}`); left -= part; }
       if (live[i].revoked) await deployment.revoke(policy, i);
     }
-    return { chain, deployment, agent, policy };
+    return { chain, deployment, agent, policy, guard };
   }
 }
 
