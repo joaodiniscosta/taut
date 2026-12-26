@@ -156,6 +156,19 @@ contract IndependentTest is Agent {
         revert("it was not written down");
     }
 
+    /// The step comes from the block before, which nobody has when the owner signs, and the event names the account.
+    function test_theNextEpochComesFromTheChain() public {
+        Logs logs = Logs(address(vm));
+        logs.roll(100);
+        logs.setBlockhash(99, keccak256("a block"));
+        uint256 expected = 1 + uint256(uint64(uint256(keccak256(abi.encode(keccak256("a block"), block.prevrandao, clock(), address(account))))));
+        logs.recordLogs();
+        asOwner(abi.encodeCall(LimitManager.revokeAll, ()));
+        require(manager.epochs(address(account)) == expected, "another step");
+        Logs.Log[] memory l = logs.getRecordedLogs();
+        require(l.length == 1 && l[0].topics[0] == LimitManager.EverythingRevoked.selector && l[0].topics[1] == bytes32(uint256(uint160(address(account)))) && abi.decode(l[0].data, (uint256)) == expected, "it says something else");
+    }
+
     function test_whatIsRestoredPaysAgainAndOnlyThat() public {
         LimitManager.Policy memory g = grantOf(permission(ANYONE, 10e6, 0));
         bytes32 digest = manager.digestOf(g);
@@ -208,6 +221,8 @@ contract IndependentTest is Agent {
 interface Logs {
     struct Log { bytes32[] topics; bytes data; address emitter; }
     function recordLogs() external;
+    function roll(uint256 number) external;
+    function setBlockhash(uint256 number, bytes32 hash) external;
     function getRecordedLogs() external returns (Log[] memory);
 }
 
