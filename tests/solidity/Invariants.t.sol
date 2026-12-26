@@ -115,6 +115,16 @@ contract InvariantsTest {
     function setUp() public { chaos = new Chaos(); }
     function targetContracts() public view returns (address[] memory list) { list = new address[](1); list[0] = address(chaos); }
 
+    struct Target { address addr; bytes4[] selectors; }
+    /// Only what somebody in the world would do. `go` and `bring` are how the others do it, and called alone they always fail.
+    function targetSelectors() public view returns (Target[] memory list) {
+        bytes4[] memory s = new bytes4[](10);
+        (s[0], s[1], s[2], s[3], s[4]) = (Chaos.agentPays.selector, Chaos.somebodyRepeats.selector, Chaos.strangerTries.selector, Chaos.timePasses.selector, Chaos.ownerApproves.selector);
+        (s[5], s[6], s[7], s[8], s[9]) = (Chaos.ownerRevokes.selector, Chaos.ownerRestores.selector, Chaos.ownerRevokesAll.selector, Chaos.guardianStops.selector, Chaos.moneyArrives.selector);
+        list = new Target[](1);
+        list[0] = Target(address(chaos), s);
+    }
+
     /// The promise of the app: without the owner's hand, no more leaves than was said at the start.
     function invariant_theNumberIsNeverPassed() public view {
         for (uint256 i; i < chaos.KINDS(); i++) require(chaos.free(i) <= chaos.number(i), "more left than the number said");

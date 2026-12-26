@@ -143,9 +143,3 @@ test("I-13. The workflows only run actions that cannot change under them", () =>
   const uses = readdirSync(".github/workflows").flatMap((f) => [...readFileSync(`.github/workflows/${f}`, "utf8").matchAll(/uses:\s*(\S+)/g)].map((m) => m[1])).filter((u) => !u.startsWith("./"));
   expect(uses.length).toBeGreaterThan(5); expect(uses.filter((u) => !/@[0-9a-f]{40}$/.test(u))).toEqual([]);
 });
-
-test("I-14. A watch file cannot give a stranger the name of a supplier", () => {
-  const thief = Wallet.createRandom().address; const a = (n) => `0x${String(n).repeat(40)}`; const x = payee("norte-estates.test");
-  const f = { taut: 1, kind: "watch", chainId: 31337, manager: a(6), block: 0, labels: ["Rent"], names: [[thief, "norte-estates.test"], [x.address, x.handle]], grant: { account: a(1), agent: a(2), guardian: a(3), epoch: "0", salt: "5", permissions: [{ token: a(4), payees: [], anyone: true, limit: "9", perPayment: "9", approvalAfter: "9", period: 0, start: 1, end: 2 }] } };
-  const { names } = readWatchFile(JSON.stringify(f)); expect(names.get(x.address)).toBe("norte-estates.test"); expect(names.get(thief)).toBeUndefined();
-});

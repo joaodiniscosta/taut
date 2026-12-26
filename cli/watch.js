@@ -18,7 +18,7 @@ import { shown } from "../src/policy/file";
 const PAGE = "https://joaodiniscosta.github.io/taut/"; const friendly = (m) => Object.assign(new Error(m), { friendly: true });
 const events = abis.LimitManager; const topic = (name) => events.getEvent(name).topicHash; const word = (a) => `0x${a.slice(2).toLowerCase().padStart(64, "0")}`;
 
-/** The file that the app saves for a monitor. Nothing in it is secret, and nothing in it is believed: the policy is worked out again from its terms. */
+/** The file that the app saves for a monitor. Nothing in it is secret. The policy is worked out again from its terms; the names, the labels and the first block are taken as they are, so whoever can write the file can rename a payee. */
 export function readWatchFile(text) {
   let f; try { f = JSON.parse(text); } catch { throw friendly("The watch file is not JSON."); }
   try {
