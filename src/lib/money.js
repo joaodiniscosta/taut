@@ -14,6 +14,8 @@ export const PERIODS = [
   { id: "week", seconds: 7 * DAY, each: "a week" },
   { id: "month", seconds: 30 * DAY, each: "a month" },
 ];
-export const periodOf = (seconds) => PERIODS.find((p) => p.seconds === seconds) ?? PERIODS[0];
+const UNITS = [["day", DAY], ["hour", 3600], ["minute", 60], ["second", 1]];
+/** A policy signed somewhere else can have any period. One that has no name here is said as it is: "in total" would hide that it comes back. */
+export const periodOf = (seconds) => PERIODS.find((p) => p.seconds === seconds) ?? (() => { const [name, size] = UNITS.find(([, n]) => seconds % n === 0); const n = seconds / size; return { id: "other", seconds, each: n === 1 ? `every ${name}` : `every ${n} ${name}s` }; })();
 export const dayOf = (time) => new Date(time * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
 export const momentOf = (time) => new Date(time * 1000).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });

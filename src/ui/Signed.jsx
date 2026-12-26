@@ -21,7 +21,7 @@ export function WhatYouSign({ session, state }) {
             row("payees", p.payees, p.anyone ? "Empty, because it pays anyone" : p.payees.map((a) => names.get(a) ?? "A payee").join(", ") || "Nobody yet"),
             row("anyone", p.anyone, p.anyone ? "It can pay any address" : "It cannot pay anybody else"),
             row("limit", p.limit, `${euro(p.limit)} ${periodOf(p.period).each}`), row("perPayment", p.perPayment, p.perPayment < p.limit ? `${euro(p.perPayment)} at a time` : "No smaller cap"),
-            row("approvalAfter", p.approvalAfter, p.approvalAfter < p.limit ? `Above ${euro(p.approvalAfter)} in a period, it asks you` : "It never has to ask"), row("period", p.period, p.period ? `${p.period / 86400} day${p.period === 86400 ? "" : "s"}, in seconds` : "One period that never ends"),
+            row("approvalAfter", p.approvalAfter, p.approvalAfter < p.limit ? `Above ${euro(p.approvalAfter)} in a period, it asks you` : "It never has to ask"), row("period", p.period, p.period ? `${periodOf(p.period).each}, in seconds` : "One period that never ends"),
             row("start", p.start, dayOf(p.start)), row("end", p.end, `${dayOf(p.end)}, and then it is over`),
           ].map((x, n) => ({ ...x, key: `${i}-${n}` })))}
           {part("rest", "The rest")}
