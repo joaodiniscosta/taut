@@ -138,10 +138,11 @@ The tests try to break it on the compiled contracts. A random thief never passes
 | --- | --- |
 | [Threat model](docs/threat-model.md) | What is protected, from whom, and what is left out |
 | [Security review](docs/security-review.md) | 22 findings of three adversarial reviews, all fixed, each with a test |
+| [Independent adversarial review](audit/REPORT.md) | 13 more findings of December 2026, fixed, each with a test. It is not a professional audit |
 | Proofs | 7 properties of the contracts, for all values, with Halmos |
 | Fuzzing | 9 properties, 50,000 cases each, against a model that adds up every payment from scratch |
 | Invariants | 6, over 500,000 random actions of an agent, an owner, a guardian and strangers |
-| Mutation | 78 mistakes put into the contracts one at a time, all noticed by the tests, and 22 of them by the proofs too |
+| Mutation | 80 mistakes put into the contracts one at a time, all noticed by the tests, and 22 of them by the proofs too |
 
 The review is internal. Nobody else has audited the contracts, so keep real money away from them.
 
