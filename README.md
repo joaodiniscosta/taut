@@ -22,7 +22,7 @@ It is not a rare case. Thirteen open models read thirty-five messages from thiev
 4. **Worst case.** The agent's key is stolen and nobody reacts. Taut makes every payment the policy allows and compares the result with the number it had calculated. Then try it with a monitor watching, and see what that saves.
 5. **Report.** One file with the policy, the proof, the attacks and the log. The evidence is also there as JSON, and the log as CSV.
 
-Any permission can be revoked at any moment, even in the middle of an attack, and one button ends every policy at once. A policy also ends by itself, after 90 days unless you say otherwise. And it can have a **guardian**: a colleague, or a monitor, who can stop it for good with a signature that costs nothing, and can do nothing else.
+While the page is open, any permission can be revoked at any moment, even in the middle of an attack, and one button ends every policy at once. On a public network, keep the link that **Connect** gives you: with it you can stop the policy after the tab is closed. A policy also ends by itself, after 90 days unless you say otherwise. And it can have a **guardian**: a colleague, or a monitor, who can stop it for good with a signature that costs nothing, and can do nothing else.
 
 ## Use it with your own agent
 

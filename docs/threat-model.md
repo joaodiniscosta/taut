@@ -164,4 +164,5 @@ By [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-mode
 - **Share a limit.** Each policy counts for itself. Two agents with €100 each can spend €200.
 - **Bring money back.** Payments are final.
 - **Change owner.** The account has one owner for good. Losing that key loses the account.
+- **Remember.** The page forgets a policy when its tab is closed. The stop link of Connect, the watch file and the date on which the policy ends are what is left of it. Revoking one permission, approving a payment and taking the money out need the tab, or a call to the contract by hand.
 - **Keep secrets.** Policies, payees that were paid and amounts are public on a public network.
