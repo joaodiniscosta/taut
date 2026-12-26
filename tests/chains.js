@@ -25,7 +25,7 @@ export async function nodeChain() {
       while (!r) { r = await provider.getTransactionReceipt(hash); if (!r) await new Promise((next) => { setTimeout(next, 15); }); }
       let error = null;
       if (!r.status) { try { await provider.call({ from: signer.address, to: tx.to, data: tx.data, value: tx.value, blockTag: r.blockNumber }); error = "0x"; } catch (e) { error = e.data; } }
-      return { hash, from: signer.address, to: tx.to, block: r.blockNumber, time: now, ok: Boolean(r.status), gas: Number(r.gasUsed), created: r.contractAddress, error, logs: r.logs.map(({ address, topics, data }) => ({ address, topics, data })) };
+      return { hash, nonce, from: signer.address, to: tx.to, block: r.blockNumber, time: now, ok: Boolean(r.status), gas: Number(r.gasUsed), created: r.contractAddress, error, logs: r.logs.map(({ address, topics, data }) => ({ address, topics, data })) };
     },
     call: ({ to, data, from }) => provider.call({ to, data, from }),
     balance: (a) => provider.getBalance(a),

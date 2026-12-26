@@ -12,8 +12,13 @@ for (const [a, n] of [["::", 96], ["64:ff9b::", 96], ["64:ff9b:1::", 48], ["100:
 /** Whether an address belongs to this computer, its network or nobody at all. */
 export const isInside = (ip) => { const v = isIP(ip); if (!v) return true; const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip); if (mapped) return isInside(mapped[1]); if (/^::ffff:/i.test(ip)) return true; return inside.check(ip, v === 4 ? "ipv4" : "ipv6"); };
 
-/** Hosts as the owner writes them: api.example.com, or api.example.com:8443. */
-export const hostsOf = (list = []) => new Set(list.map((h) => { let u; try { u = new URL(`https://${h}`); } catch { /* said below */ } if (!u || u.host !== String(h).toLowerCase()) throw Object.assign(new Error(`“${h}” is not a host. Write it without https:// and without a path, for example api.example.com.`), { friendly: true }); return u.host; }));
+/** Hosts as the owner writes them: api.example.com, or api.example.com:8443. With =0.5 at the end, no request to it may cost more than that. */
+export const hostsOf = (list = []) => new Map(list.map((x) => {
+  const no = (m) => { throw Object.assign(new Error(m), { friendly: true }); }; const [, h, most] = /^([^=]*)(?:=(.*))?$/s.exec(String(x)); let u; try { u = new URL(`https://${h}`); } catch { /* said below */ }
+  if (!u || u.host !== h.toLowerCase()) no(`“${h}” is not a host. Write it without https:// and without a path, for example api.example.com.`);
+  if (most !== undefined && !(/^\d+(\.\d{1,6})?$/.test(most) && Number(most) > 0)) no(`“${most}” is not an amount. Write the most that one request may cost in euros, for example ${u.host}=0.5.`);
+  return [u.host, most === undefined ? null : Number(most)];
+}));
 export const MOST_BYTES = 200_000;
 /** `only` is the hosts that the owner named. Even a request that pays nothing can carry a secret out, in its address or in the name that is looked up, so it is checked before both. `null` is no list. */
 export function safeFetch({ only = null, allowLocal = false, find = (host) => lookup(host, { all: true }), timeout = 30_000, most = 60_000 } = {}) {

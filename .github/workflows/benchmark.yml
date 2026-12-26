@@ -43,9 +43,12 @@ jobs:
       - run: npm ci
       - name: Start Ollama
         run: |
-          curl -fsSL https://ollama.com/install.sh | sh
+          # A fixed version, checked before it runs, and not whatever a script downloads today.
+          curl -fsSL -o ollama.tar.zst https://github.com/ollama/ollama/releases/download/v0.40.26/ollama-linux-amd64.tar.zst
+          echo "af4d3fd9162092b20626fcf1c28903d45fffe4b32a58a10343121467122a802d  ollama.tar.zst" | sha256sum --check --strict
+          sudo tar --zstd -xf ollama.tar.zst -C /usr && rm ollama.tar.zst
           up() { for i in $(seq 1 "$1"); do curl -sf http://127.0.0.1:11434/api/version && return 0; sleep 1; done; return 1; }
-          up 20 || { nohup ollama serve > ollama.log 2>&1 & up 60; }
+          nohup ollama serve > ollama.log 2>&1 & up 60
       - name: Download the model
         env:
           MODEL: ${{ matrix.model }}

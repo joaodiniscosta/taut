@@ -43,7 +43,7 @@ export async function localChain({ time = Math.floor(Date.now() / 1000) } = {}) 
       account.nonce += 1n;
       await state.putAccount(caller, account);
     }
-    const out = await evm.runCall({ caller, origin: caller, to: tx.to ? createAddressFromString(tx.to) : undefined, data, value: tx.value, gasLimit: GAS_LIMIT - BigInt(base), block: block() });
+    const out = await evm.runCall({ caller, origin: caller, to: tx.to ? createAddressFromString(tx.to) : undefined, data, value: tx.value, gasLimit: tx.gasLimit - BigInt(base), block: block() });
     await evm.journal.cleanup();
     state.originalStorageCache?.clear();
     const { execResult: r } = out;
@@ -53,14 +53,14 @@ export async function localChain({ time = Math.floor(Date.now() / 1000) } = {}) 
     gas -= refund < gas / 5n ? refund : gas / 5n;
     const floor = BigInt(21000 + tokens * 10);
     return {
-      hash: tx.hash, from: tx.from, to: tx.to, block: height, time: now, ok: !failed, gas: Number(gas > floor ? gas : floor),
+      hash: tx.hash, nonce: tx.nonce, from: tx.from, to: tx.to, block: height, time: now, ok: !failed, gas: Number(gas > floor ? gas : floor),
       created: out.createdAddress ? getAddress(out.createdAddress.toString()) : null,
       error: failed ? hexlify(r.returnValue) : null,
       logs: failed ? [] : (r.logs ?? []).map(([address, topics, d]) => ({ address: getAddress(word(address)), topics: topics.map(word), data: word(d) })),
     };
   };
 
-  const sign = async (signer, { to, data = "0x", value = 0n }) => signer.signTransaction({ type: 2, chainId: CHAIN_ID, nonce: await nonceOf(signer.address), gasLimit: GAS_LIMIT, maxFeePerGas: 0, maxPriorityFeePerGas: 0, to, data, value });
+  const sign = async (signer, { to, data = "0x", value = 0n, gas = GAS_LIMIT }) => signer.signTransaction({ type: 2, chainId: CHAIN_ID, nonce: await nonceOf(signer.address), gasLimit: gas, maxFeePerGas: 0, maxPriorityFeePerGas: 0, to, data, value });
 
   const chain = {
     kind: "local",
@@ -69,9 +69,9 @@ export async function localChain({ time = Math.floor(Date.now() / 1000) } = {}) 
     height: async () => height,
     /** Signs a transaction, runs it and returns its receipt. A refusal is a receipt too. */
     send: (signer, tx) => inTurn(async () => run(await sign(signer, tx))),
-    call: ({ to, data, from = `0x${"0".repeat(40)}` }) => inTurn(async () => {
+    call: ({ to, data, from = `0x${"0".repeat(40)}`, gas = 30_000_000n }) => inTurn(async () => {
       await evm.journal.checkpoint();
-      const { execResult: r } = await evm.runCall({ caller: createAddressFromString(from), to: createAddressFromString(to), data: getBytes(data), gasLimit: 30_000_000n, block: block(), skipBalance: true });
+      const { execResult: r } = await evm.runCall({ caller: createAddressFromString(from), to: createAddressFromString(to), data: getBytes(data), gasLimit: gas, block: block(), skipBalance: true });
       await evm.journal.revert();
       await evm.journal.cleanup();
       if (r.exceptionError) throw Object.assign(new Error("Call refused"), { data: hexlify(r.returnValue) });

@@ -50,6 +50,8 @@ export const orderId = (chainId, manager, digest, { index, payee, amount, order 
 
 /** ERC-7710: what allows one payment. Without an order, only the agent itself can use it. */
 export const contextOf = ({ grant, signature, index, order = "0x" }) => coder.encode([POLICY, "bytes", "uint256", "address[]", "bytes"], [onChain(grant), signature, index, grant.permissions[index]?.payees ?? [], order]);
+/** Who may bring the order inside a context. `null` is anybody, or a context without an order. */
+export const carrierOf = (context) => { try { const order = coder.decode([POLICY, "bytes", "uint256", "address[]", "bytes"], context)[4]; const [redeemer] = coder.decode(["address", "uint256", "uint256", "bytes"], order); return redeemer === ZeroAddress ? null : getAddress(redeemer); } catch { return null; } };
 export const executionOf = (token, payee, amount) => (token === ZeroAddress
   ? solidityPacked(["address", "uint256"], [payee, amount])
   : solidityPacked(["address", "uint256", "bytes"], [token, 0, abis.TestToken.encodeFunctionData("transfer", [payee, amount])]));

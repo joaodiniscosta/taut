@@ -52,9 +52,13 @@ export class Outbox {
 }
 
 export class Monitor {
-  /** `connect` opens a connection to the network; it is called again when one breaks. */
-  constructor({ file, connect, key, rules, stopAt = null, outbox = new Outbox({}), version = "1", tell = () => {}, statePath, page = PAGE, blindAfter = 300, delay = 1, clock = () => Math.floor(Date.now() / 1000) }) {
-    Object.assign(this, { file, connect, stopAt, outbox, version, tell, statePath, page, blindAfter, delay, clock, rules: readRules(rules ?? {}), count: 0, told: new Set(), cause: null, born: null, at: file.from, over: null, seen: clock(), blind: false, chain: null, gap: null, lost: null });
+  /**
+   * `connect` opens a connection to the network; it is called again when one breaks. `witnesses`, { url, open },
+   * are other nodes, of other people. They only answer what the contract keeps, and what one
+   * node says about the end of the policy, or about what was spent, has to be what the others say.
+   */
+  constructor({ file, connect, witnesses = [], patience = 2000, key, rules, stopAt = null, outbox = new Outbox({}), version = "1", tell = () => {}, statePath, page = PAGE, blindAfter = 300, delay = 1, clock = () => Math.floor(Date.now() / 1000) }) {
+    Object.assign(this, { file, connect, patience, others: witnesses.map(({ url, open }) => ({ url, open, chain: null, gap: null, seen: clock() })), unsure: 0, alone: false, stopAt, outbox, version, tell, statePath, page, blindAfter, delay, clock, rules: readRules(rules ?? {}), count: 0, told: new Set(), cause: null, born: null, at: file.from, over: null, seen: clock(), blind: false, chain: null, gap: null, lost: null });
     this.guardian = key ? new Wallet(key) : null; this.about = { chainId: file.chainId, network: NETWORKS[file.chainId].name, account: file.grant.account, digest: file.digest, agent: file.grant.agent };
     if (this.guardian && this.guardian.address !== file.grant.guardian) throw friendly(`The key is of ${this.guardian.address}, and the guardian of this policy is ${file.grant.guardian}.`);
     if (stopAt && !this.guardian) throw friendly("To stop the agent, the monitor needs the key of the guardian: --key <file>, or TAUT_GUARDIAN_KEY.");
@@ -78,17 +82,29 @@ export class Monitor {
   /** Whether the policy is really over. One log is not enough to stop watching: the contract is asked too. */
   async #ended(logs) {
     if (!logs.some((l) => l.topics[0] === topic("Stopped") || l.topics[0] === topic("EverythingRevoked"))) return false;
-    const { manager, grant, digest } = this.file; const deployment = new Deployment(this.chain, null, { manager, account: grant.account });
+    return await this.#endedOn(this.chain) ? (await this.#witnesses((c) => this.#endedOn(c))).every((x) => x.says) || "disputed" : false;
+  }
+  async #endedOn(chain) {
+    const { manager, grant, digest } = this.file; const deployment = new Deployment(chain, null, { manager, account: grant.account });
     return await deployment.read("LimitManager", manager, "stopped", [grant.account, digest]) || await deployment.read("LimitManager", manager, "epochs", [grant.account]) !== grant.epoch;
+  }
+  #rest() { return this.others.filter((o) => o.url !== this.chain?.url); }
+  /** Asks every other node the same. One that does not answer is left out this time. */
+  async #witnesses(ask) {
+    const out = [];
+    await Promise.all(this.#rest().map(async (o) => { try { o.chain ??= await o.open(); const says = await ask(o.chain, o); o.seen = this.clock(); out.push({ o, says }); } catch { try { o.chain?.close(); } catch { /* it was gone already */ } o.chain = null; } })); return out;
   }
 
   /** A node can answer and still leave things out. The contract keeps the sum of each period, so the two have to agree. */
   async #missing() {
-    const { grant, labels } = this.file; const now = await this.chain.now(); const deployment = new Deployment(this.chain, null, { manager: this.file.manager, account: grant.account }); const states = await deployment.statesOf({ grant, digest: this.file.digest });
+    const mine = await this.#gaps(this.chain, this); const theirs = await this.#witnesses((c, o) => this.#gaps(c, o)); const found = [mine, ...theirs.map((x) => x.says)];
+    this.lost = found.find((x) => x) ?? null; return this.lost;
+  }
+  async #gaps(chain, source) {
+    const { grant, labels } = this.file; const now = await chain.now(); const deployment = new Deployment(chain, null, { manager: this.file.manager, account: grant.account }); const states = await deployment.statesOf({ grant, digest: this.file.digest });
     const gaps = grant.permissions.flatMap((p, i) => { const w = windowAt(p, now); if (states[i].window !== w) return []; const seen = this.watcher.spentIn(i, w); return states[i].spent > seen ? [{ i, w, says: `“${labels[i]}” spent ${euro(states[i].spent)} in this period, and the network only showed ${euro(seen)} of it.` }] : []; });
-    const key = gaps.map((g) => g.says).join(" "); const same = key && this.gap === key; this.gap = key; // a payment of this very moment is seen on the next look
-    if (same) this.lost = { uid: `missing:${gaps.map((g) => `${g.i}.${g.w}`).join("-")}`, rule: "missing", severity: "high", time: now, title: "There are payments that the monitor cannot see", says: `${key} The node may be behind, or hide something. Try another one with --rpc.` }; else if (!key) this.lost = null;
-    return this.lost;
+    const key = gaps.map((g) => g.says).join(" "); const same = key && source.gap === key; source.gap = key; // a payment of this very moment is seen on the next look
+    return same ? { uid: `missing:${gaps.map((g) => `${g.i}.${g.w}`).join("-")}`, rule: "missing", severity: "high", time: now, title: "There are payments that the monitor cannot see", says: `${key} The node may be behind, or hide something. Try another one with --rpc.` } : null;
   }
 
   /** One look at the chain. Answers with what is new. */
@@ -98,29 +114,41 @@ export class Monitor {
     if (head >= this.at) {
       // Everything is fetched before anything is judged, so that a connection that breaks half-way leaves nothing counted twice.
       const logs = await this.#logs(this.at, head); const times = new Map(); for (const { blockNumber: n } of logs) if (!times.has(n)) times.set(n, await this.chain.timeOf(n));
-      const ended = await this.#ended(logs);
+      let ended = await this.#ended(logs);
+      // Another node may only be a block behind, so nothing is decided until it says the same a second time.
+      // A node that was caught once does not get that time again, or it could hold everything up for ever.
+      if (ended === "disputed") { this.unsure += 1; if (this.unsure < 3) return fresh; ended = false; } else if (this.unsure < 3) this.unsure = 0;
       for (const log of logs) {
         const e = events.parseLog(log); if (e.name !== "EverythingRevoked" && e.args.policy !== this.file.digest) continue; // other policies of the same account, or made-up ones
         const time = times.get(log.blockNumber); const id = `${log.transactionHash}-${log.index}`; const base = { uid: `${e.name}:${id}`, time, data: { transaction: log.transactionHash } };
         if (e.name === "Paid") { this.count += 1; for (const f of this.watcher.see({ id, time, index: Number(e.args.index), payee: e.args.payee, amount: e.args.amount, hash: log.transactionHash })) { add({ ...f, payment: { ...f.payment, to: this.file.names.get(f.payment.payee) ?? null } }); this.#blame(f); } } else if (e.name === "PaymentApproved") add({ ...base, rule: "approved", severity: "informational", title: "The owner approved a payment", says: `${euro(e.args.amount)} to ${this.nameOf(e.args.payee)}, under “${this.file.labels[Number(e.args.index)]}”.` });
-        else if ((e.name === "Stopped" || (e.name === "EverythingRevoked" && e.args.epoch > this.file.grant.epoch)) && !ended) add({ ...base, uid: `forged:${id}`, rule: "forged", severity: "high", title: "The node says that the policy ended, and the contract says that it did not", says: "The monitor goes on watching. The node may be hiding something. Try another one with --rpc." });
+        else if ((e.name === "Stopped" || (e.name === "EverythingRevoked" && e.args.epoch > this.file.grant.epoch)) && !ended) add({ ...base, uid: `forged:${id}`, rule: "forged", severity: "high", title: "A node says that the policy ended, and the contract says that it did not", says: "The monitor goes on watching. That node may be hiding something. Try another one with --rpc." });
         else if (e.name === "Stopped") { this.over ??= "stopped"; add({ ...base, rule: "stopped", severity: "high", activity: "close", title: "The policy was stopped", says: "The agent cannot pay anything more with this policy. It cannot be undone." }); } else if (e.name === "EverythingRevoked") { if (e.args.epoch > this.file.grant.epoch) { this.over ??= "revoked"; add({ ...base, rule: "revoked", severity: "medium", activity: "close", title: "The owner revoked every policy", says: "The agent cannot pay anything more with this policy." }); } } else add({ ...base, rule: e.name.toLowerCase(), severity: "low", title: e.name === "Revoked" ? "The owner revoked a permission" : "The owner restored a permission", says: this.file.labels.filter((_, i) => e.args.which & (1n << BigInt(i))).join(", ") || "None of this policy" });
       }
       this.at = head + 1;
     }
+    if (this.unsure >= 3 && !this.over && await this.#endedOn(this.chain) && (await this.#witnesses((c) => this.#endedOn(c))).every((x) => x.says)) { this.over = "over"; add({ uid: `over:${this.file.digest}`, rule: "stopped", severity: "medium", activity: "close", time: await this.chain.now(), title: "The policy is over", says: "Every node says so now." }); }
     const lost = this.over ? null : await this.#missing(); if (lost) { add(lost); this.#blame(lost); }
     // Stopping comes before telling: a webhook can be slow, a thief is not. Until it is done, it is tried on every look.
     if (this.stopAt && this.cause && !this.over) await this.#stop(this.cause, add);
+    if (this.others.length && !this.over) { // with one node left nobody can say that it lies
+      const alone = this.#rest().every((o) => this.clock() - o.seen >= this.blindAfter);
+      if (alone && !this.alone) add({ uid: `alone:${this.clock()}`, rule: "alone", severity: "medium", time: this.clock(), title: "Only one node is answering", says: "The monitor goes on, but nobody can say whether that node tells the truth. Add another one with --rpc." }); this.alone = alone;
+    }
     this.seen = this.clock(); if (this.blind) { this.blind = false; add({ uid: `sight:${this.seen}`, rule: "blind", severity: "informational", activity: "close", time: this.seen, title: "The monitor can see the network again", says: "It is looking at every payment made in the meantime." }); }
     this.#save(); return fresh;
   }
 
   async #stop(cause, add) {
     const deployment = new Deployment(this.chain, null, { manager: this.file.manager, account: this.file.grant.account }); const policy = { grant: this.file.grant, digest: this.file.digest }; const { account } = this.file.grant;
-    if (await deployment.read("LimitManager", this.file.manager, "stopped", [account, policy.digest])) { this.over = "stopped"; return; }
+    const isStopped = (c) => new Deployment(c, null, { manager: this.file.manager, account }).read("LimitManager", this.file.manager, "stopped", [account, policy.digest]);
+    if (await isStopped(this.chain) && (await this.#witnesses(isStopped)).every((x) => x.says)) { this.over = "stopped"; return; }
     const signature = await deployment.signStop(this.guardian, policy); const time = await this.chain.now();
     try {
-      const r = await deployment.stop(this.guardian, policy, signature); if (!r.ok) throw new Error(r.reason?.name ?? "the transaction failed");
+      let r = null; let trouble = null; try { r = await deployment.stop(this.guardian, policy, signature); if (!r.ok) throw new Error(r.reason?.name ?? "the transaction failed"); } catch (error) { trouble = error; }
+      // A node could take the order, say that it is done and keep it. The others have to see it, and get the order too if they do not.
+      for (let i = 0; i < 3; i++) { const not = (await this.#witnesses(isStopped)).filter((x) => !x.says); if (!not.length) break; if (i < 2 && !trouble) { await new Promise((ready) => { setTimeout(ready, this.patience); }); continue; } for (const { o } of not) { try { const again = await new Deployment(o.chain, null, { manager: this.file.manager, account }).stop(this.guardian, policy, signature); if (again.ok) { r = again; trouble = null; } } catch (error) { trouble ??= error; } } }
+      if (trouble) throw trouble; if ((await this.#witnesses(isStopped)).some((x) => !x.says)) throw new Error("another node does not see it");
       this.over = "stopped"; add({ uid: `stop:${policy.digest}`, rule: "stop", severity: "high", activity: "update", time: r.time, title: "The monitor stopped the agent", says: `Because of this: ${cause.says}`, data: { transaction: r.hash, because: cause.uid } });
     } catch (error) {
       // Without gas of its own the order is still good: anybody can bring it, with this link.
@@ -128,6 +156,8 @@ export class Monitor {
       add({ uid: `unstopped:${policy.digest}`, rule: "stop", severity: "critical", activity: "update", time, title: "The agent has to be stopped by hand", says: `The monitor signed the order, but could not bring it to the network${/insufficient funds/i.test(error.message) ? ", because the guardian has no ether for the fee" : ""}. Open the link and bring it: ${cause.says}`, data: { stop_link: link, because: cause.uid } });
     }
   }
+
+  #close() { for (const c of [this.chain, ...this.others.map((o) => o.chain)]) { try { c?.close(); } catch { /* it was gone already */ } } }
 
   /** The same, for ever. Not seeing is also something to tell: a thief may start by cutting the line. */
   async run({ every = 12, heartbeat = 0, once = false, signal } = {}) {
@@ -138,8 +168,8 @@ export class Monitor {
         if (gone >= this.blindAfter && !this.blind) { this.blind = true; this.#tell({ uid: `blind:${this.seen}`, rule: "blind", severity: "high", time: this.clock(), title: "The monitor cannot see the network", says: `Nothing was seen for ${Math.round(gone / 60)} minutes. The limits of the contract still hold.` }); }
       }
       if (heartbeat && this.clock() - beat >= heartbeat * 60) { beat = this.clock(); this.#tell({ uid: `heartbeat:${beat}`, rule: "heartbeat", severity: "informational", time: beat, title: "The monitor is running", says: `Up to block ${this.at - 1}, ${this.count} payments.` }); }
-      const sent = this.outbox.flush(); if (once || this.over) { await sent; for (let i = 0; i < 5 && this.outbox.waiting.length; i++) { await new Promise((r) => { setTimeout(r, 1000 * 2 ** i); }); await this.outbox.flush(); } this.chain?.close(); return this.over; }
-      await new Promise((r) => { const t = setTimeout(r, every * 1000); signal?.addEventListener("abort", () => { clearTimeout(t); r(); }, { once: true }); }); if (signal?.aborted) { this.chain?.close(); return this.over; }
+      const sent = this.outbox.flush(); if (once || this.over) { await sent; for (let i = 0; i < 5 && this.outbox.waiting.length; i++) { await new Promise((r) => { setTimeout(r, 1000 * 2 ** i); }); await this.outbox.flush(); } this.#close(); return this.over; }
+      await new Promise((r) => { const t = setTimeout(r, every * 1000); signal?.addEventListener("abort", () => { clearTimeout(t); r(); }, { once: true }); }); if (signal?.aborted) { this.#close(); return this.over; }
     }
   }
 }

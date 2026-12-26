@@ -84,3 +84,5 @@ export const writePolicy = ({ name, holds, valid, guardian, permissions }) => `$
   permissions: permissions.map((p) => ({ name: p.label, pays: p.anyone ? "anyone" : p.payees.map((x) => x.handle), limit: Number(p.limit), every: p.period, ...(has(p.perPayment) ? { max_per_payment: Number(p.perPayment) } : {}), ...(has(p.approvalAfter) ? { approval_above: Number(p.approvalAfter) } : {}) })),
 }, null, 2)}\n`;
 const has = (v) => v !== null && v !== undefined && v !== "";
+/** Permissions that can pay everything they have in one payment. A first bill that is inflated has nothing to be compared with, so only a cap can refuse it. */
+export const uncapped = (permissions) => permissions.filter((p) => !has(p.perPayment) || Number(p.perPayment) >= Number(p.limit)).map((p) => p.label);

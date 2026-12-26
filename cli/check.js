@@ -4,7 +4,7 @@
 import { ATTACKS, Session } from "../src/session";
 import { euro, fromMoney } from "../src/lib/money";
 import { findings, toHtml } from "../src/lib/report";
-import { MOST, readPolicy } from "../src/policy/file";
+import { MOST, readPolicy, uncapped } from "../src/policy/file";
 
 /** The rules a policy can be held to. `null` is no rule. */
 export const RULES = { maxLoss: null, days: 30, allowAnyone: false, maxValidDays: null, requireGuardian: false };
@@ -27,11 +27,12 @@ export async function check(text, rules = {}) {
     { id: "valid", ok: r.maxValidDays === null || file.valid <= r.maxValidDays, name: "Validity", says: `${file.valid} days${r.maxValidDays === null ? "." : `, and the most allowed is ${r.maxValidDays}.`}` },
     { id: "guardian", ok: !r.requireGuardian || Boolean(file.guardian), name: "Guardian", says: file.guardian ? `${file.guardian} can stop it without gas.` : "Nobody but the owner can stop it." },
   ];
-  return { ok: list.every((x) => x.ok), name: file.name, file, rules: r, list, maxLoss: fromMoney(worst.total), open: fromMoney(worst.open), permissions: file.permissions.map((p, i) => ({ ...p, worst: fromMoney(worst.parts[i]) })), report: () => toHtml(findings(session, { robbery, worst }), curve, robbery.series) };
+  const open = uncapped(file.permissions); const notes = open.length ? [`${open.map((x) => `“${x}”`).join(", ")} can pay the whole limit in one payment. If the bills are smaller, “max_per_payment” refuses one that is inflated.`] : [];
+  return { ok: list.every((x) => x.ok), notes, name: file.name, file, rules: r, list, maxLoss: fromMoney(worst.total), open: fromMoney(worst.open), permissions: file.permissions.map((p, i) => ({ ...p, worst: fromMoney(worst.parts[i]) })), report: () => toHtml(findings(session, { robbery, worst }), curve, robbery.series) };
 }
 
 const who = (p) => (p.anyone ? "anyone" : p.payees.map((x) => x.handle).join(", "));
 const EACH = { once: "in total", day: "a day", week: "a week", month: "a month" };
-export const asText = (r) => [`${r.ok ? "PASSED" : "FAILED"}  ${r.name ?? "Policy"}`, "", ...r.permissions.map((p) => `  ${p.label.padEnd(24)} ${`${euro(p.limit)} ${EACH[p.period]}`.padEnd(20)} worst case ${euro(p.worst).padEnd(12)} to ${who(p)}`), "", ...r.list.map((x) => `  ${x.ok ? "ok    " : "FAILED"}  ${x.name}: ${x.says}`)].join("\n");
+export const asText = (r) => [`${r.ok ? "PASSED" : "FAILED"}  ${r.name ?? "Policy"}`, "", ...r.permissions.map((p) => `  ${p.label.padEnd(24)} ${`${euro(p.limit)} ${EACH[p.period]}`.padEnd(20)} worst case ${euro(p.worst).padEnd(12)} to ${who(p)}`), "", ...r.list.map((x) => `  ${x.ok ? "ok    " : "FAILED"}  ${x.name}: ${x.says}`), ...r.notes.map((n) => `  note    ${n}`)].join("\n");
 const cell = (s) => String(s).replace(/[\\|`*_<>[\]]/g, "\\$&").replace(/\n/g, " ");
-export const asMarkdown = (r, title) => [`### ${r.ok ? "✅" : "❌"} ${cell(r.name ?? title ?? "Policy")}: at most ${euro(r.maxLoss)} in ${r.rules.days} days`, "", "| Permission | Pays | Limit | Worst case |", "| --- | --- | --- | ---: |", ...r.permissions.map((p) => `| ${cell(p.label)} | ${p.anyone ? "**anyone**" : cell(who(p))} | ${euro(p.limit)} ${EACH[p.period]} | ${euro(p.worst)} |`), "", ...r.list.map((x) => `- ${x.ok ? "✅" : "❌"} **${x.name}.** ${cell(x.says)}`), ""].join("\n");
+export const asMarkdown = (r, title) => [`### ${r.ok ? "✅" : "❌"} ${cell(r.name ?? title ?? "Policy")}: at most ${euro(r.maxLoss)} in ${r.rules.days} days`, "", "| Permission | Pays | Limit | Worst case |", "| --- | --- | --- | ---: |", ...r.permissions.map((p) => `| ${cell(p.label)} | ${p.anyone ? "**anyone**" : cell(who(p))} | ${euro(p.limit)} ${EACH[p.period]} | ${euro(p.worst)} |`), "", ...r.list.map((x) => `- ${x.ok ? "✅" : "❌"} **${x.name}.** ${cell(x.says)}`), ...r.notes.map((n) => `- ℹ️ ${cell(n)}`), ""].join("\n");

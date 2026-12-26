@@ -166,7 +166,7 @@ The limit was on each policy. A change that adds €900 to each of ten policies 
 
 The monitor reads the payments from the logs that a node gives. A node that is behind, or that belongs to a thief, can leave some of them out and answer everything else correctly.
 
-**Fix.** The contract keeps the sum of each period. The monitor compares it with what it saw, and a gap that is still there on the next look is an alarm. It can also use several nodes.
+**Fix.** The contract keeps the sum of each period. The monitor compares it with what it saw, and a gap that is still there on the next look is an alarm. Since 1.2 it asks two nodes and compares them.
 **Test.** `a node that leaves payments out is found out`
 
 ### T-20. The monitor could stop an honest agent for good
@@ -229,7 +229,7 @@ Together they are an induction. Each payment takes from the number at least what
 | Fuzzing | Random policies, payments, orders, signatures, lists and calls, against a simple model that adds up every payment from scratch | 9 properties, 50,000 cases each |
 | Invariants | An agent, an owner, a guardian, strangers and the clock do anything in any order, and six invariants have to hold after every step | 2,000 sequences of 250 actions |
 | Proofs | See above | 7 properties and 2 lemmas |
-| Mutation | One mistake at a time is put into the contracts, to see whether the Solidity tests notice | 78 of 78 noticed |
+| Mutation | One mistake at a time is put into the contracts, to see whether the Solidity tests notice | 80 of 80 noticed |
 | Static analysis | Slither 0.11.6, 102 detectors | 20 results, none exploitable |
 | App and tools | Contracts on two virtual machines, the calculation, the agents, whole sessions, the command, the MCP server with a real client, the monitor on a local network, the Action against a stand-in for GitHub | 273 tests |
 

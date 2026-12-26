@@ -275,3 +275,23 @@ Compared with public documentation read on 26 December 2026.
 1. **The limit held** against everything that was tried, and it is the core of the product.
 2. **The controls around it failed**: a policy could not be stopped after closing the tab (I-03), and the page could pay the wrong address (I-04). Both are fixed, and nobody else has reviewed the fixes.
 3. **It is not ready for real money**, and should go on refusing it: one key owns everything, no third party has audited it, and other wallets already offer the limit itself. Say what it is: a bench to test and check policies on test networks.
+
+## After the review
+
+Added on the same day, for version 1.2.0. **The person and the tools that wrote these fixes are not independent of them, and nobody else has reviewed them.** The report above is as it was delivered, and its numbers are of its own branch.
+
+| Left open above | Now | Test |
+| --- | --- | --- |
+| I-03, the other half: one permission, approvals and withdrawing needed the tab | The same link, with the wallet of the owner, has all of it. The account is asked who its owner and its manager are, and whether the owner signed that policy | `I-03, the rest`, five tests |
+| R09, a bill paid twice | The MCP server asks the owner, and remembers across restarts. A program that cannot ask pays nothing | `R09, R10 and R13`, nine tests |
+| R10, a payee who charges double | Asked too, once three payments show what is usual. **A first bill that is double still goes through** (R37), unless the policy has a cap per payment (R38). The app and `taut check` say when it has none | The same |
+| R13, a seller who asks for all that is left | One request above half of what the period allows is asked, and `--seller host=0.5` caps it | The same |
+| A node that lies about logs and state | Two nodes of different people have to agree on what was spent, on the end of the policy, and on an order to stop | `A node that lies about the logs and about the state too`, six tests |
+| S-1, the sample seller calls whatever it is told | Only the manager it knows, with 700,000 gas at most | `x402.test.js` |
+| S-2, `deploy()` believes the node about the addresses | They are worked out from the sender and the nonce | `S-2` |
+| S-3, an order without a carrier can be brought by anybody first | The sample seller refuses it, and the agent prefers a seller that names one. **With a seller that names none it can still happen** | `x402.test.js` |
+| `ollama.com/install.sh` ran unchecked in two workflows | A fixed version with its hash | |
+| The page could be framed | In a frame it shows no buttons | |
+| `npx` of an address that can change | Still so. The file now has a signed statement of the commit it was built from, and the README says how to pin it | The `live` job verifies it |
+
+**Still accepted:** a thief who has the agent's key goes straight to the contract, where nobody asks (R39). One key owns everything. Two live policies add up. An agent that sees a revocation can empty the open period first. `main` is not protected: that is a setting of the account, not of the code.

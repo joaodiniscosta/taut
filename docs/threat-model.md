@@ -81,7 +81,7 @@ By [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-mode
 
 | Threat | | What stops it | What remains |
 | --- | --- | --- | --- |
-| An invoice, a page or an email changes what the agent does (Agent Goal Hijack, ASI01) | T | Payees, caps and limits are checked by the contract, not by the agent | It can overpay a payee who is on the list, up to the limit |
+| An invoice, a page or an email changes what the agent does (Agent Goal Hijack, ASI01) | T | Payees, caps and limits are checked by the contract, not by the agent | It can overpay a payee who is on the list, up to the limit. The MCP server asks the owner first when a bill looks like one that was paid, or is half as dear again as usual. A first bill has nothing to be compared with: only a cap per payment refuses it |
 | The agent's key is stolen (Identity and Privilege Abuse, ASI03) | S | The key only opens the policy, and the policy ends on a date | Up to the number, until it is revoked or stopped |
 | Many small payments slip under the approval threshold | E | The threshold counts the whole period | Nothing |
 | The agent asks for an `approve` instead of a payment | E | Only plain ether and `transfer` get through | Nothing |
@@ -110,8 +110,8 @@ By [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-mode
 
 | Threat | | What stops it | What remains |
 | --- | --- | --- | --- |
-| A price with another payee, or more than agreed | T | The order names the payee and the amount, the policy checks both, and `taut_fetch` needs the most the agent accepts | A listed seller who is dear, up to the limit |
-| An order is brought twice, late, or by somebody else | S | Each works once, ends after its seconds, and can name who may bring it | Nothing |
+| A price with another payee, or more than agreed | T | The order names the payee and the amount, the policy checks both, and `taut_fetch` needs the most the agent accepts | A listed seller who is dear, up to the limit. `--seller host=0.5` caps one request, and one that takes over half of a period waits for the owner |
+| An order is brought twice, late, or by somebody else | S | Each works once, ends after its seconds, and can name who may bring it. The agent prefers sellers that say who that is | With a seller that does not say, somebody else can bring the order first. The seller is paid, and may still not deliver |
 | The seller collects and says that it failed, or says nothing | R | The contract is asked whether the order was paid, whatever the seller answers | An order that is still open can be collected until it ends. The history finds out |
 | The answer of the seller tells the agent what to do | T | It reaches the agent marked as information from that address | The agent can still be fooled. See the first table |
 | A fooled agent puts a secret in the address it asks for, and pays nothing | I | `taut_fetch` only talks to the hosts that the owner named with `--seller`, and there is none by default. It is checked before the name is looked up | A seller on the list can be sent anything. What other tools of the agent can send is outside Taut |
@@ -123,8 +123,8 @@ By [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-mode
 | --- | --- | --- | --- |
 | A thief knows the rules and stays below them | E | Nothing in the monitor. The contract still holds | Up to the number. In the tests, a patient thief took 98% of it without an alert |
 | A thief is quick: everything that is open goes in one block | E | Nothing: a monitor acts after it sees | What was open in that period. It saves what opens later |
-| Somebody cuts the line to the network | D | After five minutes without seeing it, the monitor says so by another way. It can use several nodes | Those five minutes |
-| A node leaves payments out, or makes up the end of the policy | T | What was seen is compared with what the contract keeps: the sum of each period, and whether the policy is over | A node that lies about both. Several `--rpc` are used one after another when one fails, and are not compared |
+| Somebody cuts the line to the network | D | After five minutes without seeing it, the monitor says so by another way. It uses several nodes | Those five minutes |
+| A node leaves payments out, or makes up the end of the policy | T | What was seen is compared with what the contract keeps: the sum of each period, and whether the policy is over. Two nodes of different people are asked, and have to agree. An order to stop has to be seen by both | Two nodes that lie together, or one when the other is down. The monitor says when only one is left |
 | The SIEM is down, or slow | D | Stopping comes first. Alerts wait and are sent again. When there are too many, the least serious are dropped first | A thousand alerts are kept |
 | Somebody sends false alerts to the SIEM | S | Each alert can be signed with a shared secret (HMAC-SHA256, with the time in it) | A receiver that does not check |
 | The guardian has no ether to stop it | D | The order is signed all the same, and the alert has a link with which anybody can bring it | Somebody has to open it |
@@ -140,7 +140,9 @@ By [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-mode
 | The log smuggles a formula into a spreadsheet | T | Cells that start like a formula are quoted in the CSV | Nothing known |
 | The key of a model API leaks | I | It stays in the memory of the tab and goes only to the address the owner typed | Extensions of the browser can read it |
 | The agent file leaks | I | It is only made when asked for, and says that it holds a key. The command warns when others on the computer can read it | Whoever has it is the agent: up to the number |
-| A guardian opens a link that somebody else made, and thinks that the agent was stopped | S | The link carries the owner's signature under the policy, and the page asks the account about it before it brings the order | A false link with an account of its own. The page shows the whole address of the account, to compare |
+| A guardian opens a link that somebody else made, and thinks that the agent was stopped | S | The link carries the owner's signature under the policy, and the page asks the account about it before it brings the order | A false link with an account of its own. The page shows the whole address of the account, to compare. The same goes for an owner who opens one: what is changed there is not the real account |
+| A node says that the new contracts are somewhere else | T | The addresses come from who made them, and are worked out in the page | Nothing |
+| Another site puts the page in a frame and covers a button | S | In a frame the page shows only a link to itself | Nothing known |
 | The weights of the local model are changed on their way | T | HTTPS | There is no check of their hash. A bad model is one more agent that is not trusted |
 | A dependency is taken over | T | Versions are locked, and there are nine direct ones | The usual risk of any web page |
 | The owner denies a payment, or the agent does | R | Payments, approvals, revocations and stops are events on the chain, with the policy's digest | In the page, the chain ends with the tab. The report keeps the evidence |
@@ -155,15 +157,15 @@ By [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-mode
 | The comment on the pull request calls people, or links somewhere | S | Every word from the change is shown as code | Nothing known |
 | Somebody writes a comment that looks like the one of the Action | S | Only a comment of a bot is updated, and the check fails or passes by itself | A reader who does not look at who wrote it |
 | A name in the file gives orders to GitHub, or writes markdown of its own | E | Names are one line, commands are switched off while text of the file is printed, and markdown is escaped | Nothing known |
-| The Action or the package changes under you | T | The Action runs the bundle that is in the repository, and every deployment checks that it is the one its source makes | Pin the Action to a commit, and build the command from source if you need to |
+| The Action or the package changes under you | T | The Action runs the bundle that is in the repository, and every deployment checks that it is the one its source makes. The command has a signed statement of the commit it was built from | The address of the command always has the newest one. Pin the Action to a commit, and the command in a lockfile |
 
 ## What it does not do
 
 - **Notice everything.** The monitor is a second line. The number at the top never counts on it.
-- **Judge prices.** A supplier on the list who charges double is paid, up to the limit.
+- **Judge prices.** The contract pays a supplier on the list who charges double, up to the limit. The MCP server notices some of it and asks, but whoever has the key does not go through it.
 - **Roll its windows.** Periods start at fixed moments, so an agent can spend one limit just before the end of a period and another just after. The number counts both.
 - **Share a limit.** Each policy counts for itself. Two agents with €100 each can spend €200.
 - **Bring money back.** Payments are final.
 - **Change owner.** The account has one owner for good. Losing that key loses the account.
-- **Remember.** The page forgets a policy when its tab is closed. The stop link of Connect, the watch file and the date on which the policy ends are what is left of it. Revoking one permission, approving a payment and taking the money out need the tab, or a call to the contract by hand.
+- **Remember.** The page forgets a policy when its tab is closed. The link of Connect is the way back: with it and the wallet, the owner has every control again. Whoever loses it has the watch file, the contracts themselves, and the date on which the policy ends.
 - **Keep secrets.** Policies, payees that were paid and amounts are public on a public network.

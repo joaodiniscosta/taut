@@ -123,7 +123,7 @@ describe("an agent with the MCP server", () => {
     beforeAll(async () => {
       anvil = spawn(process.execPath, ["node_modules/@foundry-rs/anvil/bin.mjs", "--port", String(port), "--silent"], { stdio: "ignore", detached: true });
       const { rpcChain } = await import("../src/chain/rpc"); let chain; for (let i = 0; !chain; i++) { try { const r = await fetch(`http://127.0.0.1:${port}`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' }); if (r.ok) chain = await rpcChain(`http://127.0.0.1:${port}`); } catch (e) { if (i > 80) throw e; await new Promise((r) => { setTimeout(r, 100); }); } }
-      const send = chain.send; chain.send = async (who, tx) => { if (tx.to) return send(who, tx); const { JsonRpcProvider } = await import("ethers"); const p = new JsonRpcProvider(`http://127.0.0.1:${port}`); const r = await (await who.connect(p).sendTransaction(tx)).wait(); p.destroy(); return { ok: true, created: r.contractAddress }; };
+      const send = chain.send; chain.send = async (who, tx) => { if (tx.to) return send(who, tx); const { JsonRpcProvider } = await import("ethers"); const p = new JsonRpcProvider(`http://127.0.0.1:${port}`); const sent = await who.connect(p).sendTransaction(tx); const r = await sent.wait(); p.destroy(); return { ok: true, nonce: sent.nonce, created: r.contractAddress }; };
       d = await deploy(chain, owner); await d.mint(500_000_000n); agent = Wallet.createRandom(); await chain.send(owner, { to: agent.address, value: parseEther("1") });
       const { payee } = await import("../src/lib/payees"); const x = payee("vale-print.test"); const start = await chain.now();
       grant = await d.sign(agent.address, [{ payees: [x.address], limit: 100_000_000n, approvalAfter: 80_000_000n, period: 604800, start, end: start + 864000 }]);
@@ -175,8 +175,8 @@ describe("a seller that lies", () => {
     const { paid } = await d.buy(url, 5_000_000n); expect(paid.ok).toBe(false); expect(paid.refused).not.toContain("\n"); expect((await later()).status).toBe(200);
     await d.settle(); expect(d.history[0]).toMatchObject({ ok: true, refused: null }); expect(await left(d)).toBe(7);
   });
-  test("a contract that moves nothing pays for nothing", async () => { // the sample seller is asked to believe another contract
+  test("another contract is not even asked", async () => { // the sample seller is asked to believe another contract
     const d = await desk((go, init) => { if (!paying(init)) return go(); const p = decode(init.headers[HEADERS.payment]); p.payload.delegationManager = Wallet.createRandom().address; return go(undefined, { ...init, headers: { ...init.headers, [HEADERS.payment]: encode(p) } }); });
-    expect(await d.buy(url, 5_000_000n)).toMatchObject({ status: 402, paid: { ok: false, refused: "NothingArrived" } });
+    expect(await d.buy(url, 5_000_000n)).toMatchObject({ status: 402, paid: { ok: false, refused: "UnknownManager" } });
   });
 });

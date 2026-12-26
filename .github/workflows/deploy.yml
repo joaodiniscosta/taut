@@ -34,6 +34,10 @@ jobs:
           policy: examples/accounts-payable.json
           max-loss: 5000
           reports: reports
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: command
+          path: dist/taut.tgz
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: dist
@@ -51,8 +55,23 @@ jobs:
       - id: page
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
 
+  # Says, signed, that the command was built here from this commit. This job runs no code of the project or of its packages.
+  attest:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: command
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: taut.tgz
+
   live:
-    needs: deploy
+    needs: [deploy, attest]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -70,6 +89,12 @@ jobs:
           if taut diff examples/accounts-payable.json wider.json --max-increase 1000; then exit 1; fi
           taut key guardian.key
           curl -fsS https://joaodiniscosta.github.io/taut/article/ | grep -q "The invoice that fooled thirteen AI models"
+      - name: The command is the one that this repository built
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsSLO https://joaodiniscosta.github.io/taut/taut.tgz
+          gh attestation verify taut.tgz --repo "$GITHUB_REPOSITORY"
       - name: So does its MCP server
         run: |
           { echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"check","version":"1"}}}'; sleep 1; echo '{"jsonrpc":"2.0","method":"notifications/initialized"}'; echo '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"taut_pay","arguments":{"to":"alder-cloud.test","amount":20,"reason":"A check"}}}'; sleep 15; } | npx -y https://joaodiniscosta.github.io/taut/taut.tgz mcp --policy examples/accounts-payable.json | tee answers.txt

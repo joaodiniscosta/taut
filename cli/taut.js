@@ -26,7 +26,10 @@ const HELP = `Taut: spending limits for AI agents. Test networks only.
   taut mcp --policy <policy.json>    an MCP server with a chain of its own, to try things out
   taut mcp --agent <agent.json>      an MCP server for a policy signed in the app, on a test network
       --rpc <url>              another address for the network
-      --seller <host>          an address that taut_fetch may use. It can be given more than once, and without it there is none
+      --seller <host>[=<euros>]  an address that taut_fetch may use, and the most that one request may cost.
+                               It can be given more than once, and without it there is none
+      --paid <file.json>       where it remembers what was paid, to notice a bill that comes twice.
+                               With --agent it is next to the agent file unless you say otherwise
       --allow-local            let taut_fetch use this computer and its network
 
   taut watch <watch.json>      a monitor for a policy signed in the app, on a test network
@@ -37,7 +40,8 @@ const HELP = `Taut: spending limits for AI agents. Test networks only.
       --state <file.json>      go on where the last run ended, and miss nothing in between
       --every <seconds>        how often to look (12)
       --heartbeat <minutes>    say now and then that it is still running
-      --rpc <url>              another address for the network. It can be given more than once
+      --rpc <url>              another address for the network. It can be given more than once, and the nodes
+                               are compared: one that lies is found out by the others
       --once                   look once, and end
       --json                   print each alert as JSON
 
@@ -53,7 +57,7 @@ const stop = (message) => { throw Object.assign(new Error(message), { friendly: 
 const number = (v, name) => { if (v === undefined) return null; const n = Number(v); if (!Number.isFinite(n) || n < 0) throw Object.assign(new Error(`--${name} has to be a number.`), { friendly: true }); return n; };
 
 try {
-  const { values: v, positionals: [command, path, other] } = parseArgs({ allowPositionals: true, options: { "max-loss": { type: "string" }, days: { type: "string" }, "allow-anyone": { type: "boolean" }, "max-valid-days": { type: "string" }, "require-guardian": { type: "boolean" }, report: { type: "string" }, json: { type: "boolean" }, policy: { type: "string" }, agent: { type: "string" }, rpc: { type: "string", multiple: true }, "max-increase": { type: "string" }, webhook: { type: "string" }, stop: { type: "string" }, key: { type: "string" }, rules: { type: "string" }, state: { type: "string" }, every: { type: "string" }, heartbeat: { type: "string" }, once: { type: "boolean" }, seller: { type: "string", multiple: true }, "allow-local": { type: "boolean" }, help: { type: "boolean", short: "h" } } });
+  const { values: v, positionals: [command, path, other] } = parseArgs({ allowPositionals: true, options: { "max-loss": { type: "string" }, days: { type: "string" }, "allow-anyone": { type: "boolean" }, "max-valid-days": { type: "string" }, "require-guardian": { type: "boolean" }, report: { type: "string" }, json: { type: "boolean" }, policy: { type: "string" }, agent: { type: "string" }, rpc: { type: "string", multiple: true }, "max-increase": { type: "string" }, webhook: { type: "string" }, stop: { type: "string" }, key: { type: "string" }, rules: { type: "string" }, state: { type: "string" }, every: { type: "string" }, heartbeat: { type: "string" }, once: { type: "boolean" }, seller: { type: "string", multiple: true }, "allow-local": { type: "boolean" }, paid: { type: "string" }, help: { type: "boolean", short: "h" } } });
   if (command === "check" && path && !v.help) {
     const r = await check(read(path), { maxLoss: number(v["max-loss"], "max-loss"), days: number(v.days, "days") ?? 30, allowAnyone: v["allow-anyone"] ?? false, maxValidDays: number(v["max-valid-days"], "max-valid-days"), requireGuardian: v["require-guardian"] ?? false });
     if (v.report) writeFileSync(v.report, r.report());
@@ -61,7 +65,7 @@ try {
     process.exit(r.ok ? 0 : 1);
   } else if (command === "mcp" && (v.policy || v.agent) && !v.help) {
     if (v.agent) secret(v.agent, "agent");
-    const { mcp } = await import("./mcp"); await mcp({ policy: v.policy && read(v.policy), agentFile: v.agent && read(v.agent), rpc: v.rpc?.[0], allowLocal: v["allow-local"] ?? false, sellers: v.seller ?? [] });
+    const { mcp } = await import("./mcp"); await mcp({ policy: v.policy && read(v.policy), agentFile: v.agent && read(v.agent), rpc: v.rpc?.[0], allowLocal: v["allow-local"] ?? false, sellers: v.seller ?? [], paidPath: v.paid ?? (v.agent ? `${v.agent.replace(/\.json$/i, "")}.paid.json` : null) });
   } else if (command === "diff" && path && other && !v.help) {
     const { diff } = await import("../src/policy/diff"); const { readPolicy } = await import("../src/policy/file"); const one = (p) => { try { return readPolicy(read(p)); } catch (e) { if (e.problems) stop(`${p}\n${e.message}`); throw e; } };
     const d = diff(one(path), one(other), { days: number(v.days, "days") ?? 30 }); const more = d.now.total - d.was.total; const most = number(v["max-increase"], "max-increase"); const ok = most === null || more <= most;
@@ -74,8 +78,9 @@ try {
     if (v.stop && !SEVERITY.slice(2).includes(v.stop)) stop("--stop has to be medium, high or critical."); if (v.key) secret(v.key, "guardian");
     if (v.webhook) { let u; try { u = new URL(v.webhook); } catch { stop("--webhook has to be an address."); } if (u.protocol !== "https:" && !(u.protocol === "http:" && v["allow-local"])) stop("--webhook has to use https. For a collector in your own network, add --allow-local."); }
     const file = readWatchFile(read(path)); let rules; if (v.rules) { try { rules = JSON.parse(read(v.rules)); } catch (e) { if (e.friendly) throw e; stop(`${v.rules} is not JSON.`); } }
+    const n = NETWORKS[file.chainId]; const urls = [...new Set(v.rpc ?? [n.rpc, n.other].filter(Boolean))];
     const monitor = new Monitor({
-      file, rules, version, stopAt: v.stop ?? null, statePath: v.state, connect: connectTo(v.rpc ?? [NETWORKS[file.chainId].rpc], file.chainId), key: (process.env.TAUT_GUARDIAN_KEY ?? (v.key ? read(v.key) : "")).trim() || null,
+      file, rules, version, stopAt: v.stop ?? null, statePath: v.state, connect: connectTo(urls, file.chainId), witnesses: urls.length > 1 ? urls.map((url) => ({ url, open: connectTo([url], file.chainId) })) : [], key: (process.env.TAUT_GUARDIAN_KEY ?? (v.key ? read(v.key) : "")).trim() || null,
       outbox: new Outbox({ url: v.webhook, auth: process.env.TAUT_WEBHOOK_AUTH, secret: process.env.TAUT_WEBHOOK_SECRET }), tell: (f, event) => console.log(v.json ? JSON.stringify(event) : `${momentOf(f.time)}  ${f.severity.toUpperCase().padEnd(13)} ${f.title}. ${f.says}${f.data?.stop_link ? `\n${f.data.stop_link}` : ""}`),
     });
     console.error(`taut: watching ${file.digest.slice(0, 10)}… on ${NETWORKS[file.chainId].name}${v.stop ? `, and it stops the agent from ${v.stop} up` : ", and it only tells"}.`);

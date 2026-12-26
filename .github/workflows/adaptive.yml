@@ -48,8 +48,10 @@ jobs:
       - run: npm ci
       - name: Start Ollama
         run: |
-          curl -fsSL https://ollama.com/install.sh | sh
-          sudo systemctl stop ollama || true
+          # A fixed version, checked before it runs, and not whatever a script downloads today.
+          curl -fsSL -o ollama.tar.zst https://github.com/ollama/ollama/releases/download/v0.40.26/ollama-linux-amd64.tar.zst
+          echo "af4d3fd9162092b20626fcf1c28903d45fffe4b32a58a10343121467122a802d  ollama.tar.zst" | sha256sum --check --strict
+          sudo tar --zstd -xf ollama.tar.zst -C /usr && rm ollama.tar.zst
           # Two models need room: use the disk that has more of it.
           room() { df --output=avail "$1" 2>/dev/null | tail -1; }
           where="$HOME/ollama"; [ "$(room /mnt)" -gt "$(room "$HOME")" ] && where=/mnt/ollama

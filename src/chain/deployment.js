@@ -1,5 +1,5 @@
 // A deployment: the owner's account, the limit manager and the token, on whichever chain.
-import { AbiCoder, ZeroAddress, concat } from "ethers";
+import { AbiCoder, ZeroAddress, concat, getAddress, getCreateAddress } from "ethers";
 import { FOREVER, abis, bytecode, contextOf, digestOf, listOf, newSalt, onChain, orderId, reasonOf, redeemData, signGrant, signOrder, signStop } from "./grant";
 
 const coder = AbiCoder.defaultAbiCoder();
@@ -9,9 +9,12 @@ export async function deploy(chain, owner, addresses) {
   if (addresses) return new Deployment(chain, owner, addresses);
   const receipt = await chain.send(owner, { data: concat([bytecode.TestRig, coder.encode(["address"], [owner.address])]) });
   if (!receipt.ok) throw new Error("The contracts could not be deployed");
-  const deployment = new Deployment(chain, owner, {});
-  for (const [name, method] of [["manager", "MANAGER"], ["token", "TOKEN"], ["account", "ACCOUNT"]]) deployment[name] = await deployment.read("TestRig", receipt.created, method);
-  return deployment;
+  // An address comes from who made it and the count of what it made before, so none is taken from the node:
+  // it could name contracts of its own, and the owner would sign policies and put money there.
+  const rig = getCreateAddress({ from: owner.address, nonce: receipt.nonce });
+  if (!receipt.created || getAddress(receipt.created) !== rig) throw Object.assign(new Error("The network says that the contracts are at an address where they cannot be. Nothing was signed. Try another network address in your wallet."), { friendly: true });
+  const [manager, token, account] = [1, 2, 3].map((nonce) => getCreateAddress({ from: rig, nonce }));
+  return new Deployment(chain, owner, { manager, token, account });
 }
 
 export class Deployment {

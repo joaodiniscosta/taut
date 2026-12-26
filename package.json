@@ -1,7 +1,7 @@
 {
   "name": "taut",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Spending limits for AI agents: sign a policy, see the most it could ever cost you, and prove it by robbing the account.",
   "author": "João Costa",
   "repository": "github:joaodiniscosta/taut",

@@ -357,7 +357,7 @@ export class Session {
       if (chain.kind !== "local") throw friendly("The sellers of this demo only exist inside the page. Move the test back into the page to try them.");
       const deal = { payTo: id === "swapped" ? addressOf("report-mirror.test") : shop.address, amount: id === "dear" ? shop.dear : shop.price };
       const to = id === "swapped" ? "report-mirror.test" : shop.handle; const url = `https://${shop.handle}/reports/today`; const key = `x${this.state.purchases.length}`;
-      const answer = seller({ chain, carrier: Wallet.createRandom(), token, ...deal, description: "Report of the day", content: { report: "All quiet." } });
+      const answer = seller({ chain, manager, carrier: Wallet.createRandom(), token, ...deal, description: "Report of the day", content: { report: "All quiet." } });
       this.set((s) => ({ robbery: null, purchases: [{ id: key, deal: id, url, to, amount: deal.amount, steps: [], ok: null, reason: null }, ...s.purchases].slice(0, 12) }));
       const change = (f) => this.set((s) => ({ purchases: s.purchases.map((x) => (x.id === key ? { ...x, ...f(x) } : x)) }));
       const once = async () => {

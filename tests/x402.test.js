@@ -2,6 +2,7 @@ import { Wallet } from "ethers";
 import { beforeAll, describe, expect, test } from "vitest";
 import { deploy } from "../src/chain/deployment";
 import { HEADERS, buy, chooseOption, decode, encode, seller } from "../src/x402/x402";
+import { digestOf } from "../src/chain/grant";
 import { nodeChain, pageChain, wallet } from "./chains";
 
 const eur = (n) => BigInt(Math.round(n * 1e6)); const [owner, agent, shop, other, thief] = [0, 1, 2, 3, 4].map(wallet); const carrier = wallet(7);
@@ -14,7 +15,7 @@ describe.each([["in the page", pageChain], ["on a full node", nodeChain]])("payi
     return () => chain.close?.();
   });
   const sign = (key = agent) => async (o) => ({ delegationManager: d.manager, delegator: d.account, permissionContext: d.context(policy, 0, await d.order(key, policy, 0, o.payTo, BigInt(o.amount), { redeemer: o.extra.facilitators[0], seconds: o.maxTimeoutSeconds })) });
-  const at = (options) => { const answer = seller({ chain, carrier, token: d.token, payTo: shop.address, amount: eur(0.5), content: { sky: "clear" }, ...options }); return (u, init) => answer(new Request(u, init)); };
+  const at = (options) => { const answer = seller({ chain, manager: d.manager, carrier, token: d.token, payTo: shop.address, amount: eur(0.5), content: { sky: "clear" }, ...options, ...(options?.chain ? { chain: { ...chain, ...options.chain } } : {}) }); return (u, init) => answer(new Request(u, init)); };
   const go = (options, more) => buy({ fetch: at(options), url, chainId: chain.chainId, token: d.token, sign: sign(), ...more });
   const has = (who) => d.balanceOf(d.token, who.address);
 
@@ -43,11 +44,24 @@ describe.each([["in the page", pageChain], ["on a full node", nodeChain]])("payi
     const header = encode({ x402Version: 2, accepted: { amount: "1" }, payload: { delegationManager: d.manager, delegator: d.account, permissionContext: d.context(policy, 0, order) } });
     expect((await at({})(url, { headers: { [HEADERS.payment]: header } })).status).toBe(402);
   });
-  test("a manager that says yes and pays nothing does not fool the seller", async () => {
-    // The token itself, called as if it were a manager, would fail; an address without code says yes to anything.
+  test("S-1. only the manager that the seller knows is ever called", async () => {
+    // An address without code says yes to anything, and any other contract could burn the fee that the seller pays.
+    let called = 0; const count = { call: (x) => { called += 1; return chain.call(x); }, send: (...x) => { called += 1; return chain.send(...x); } };
     const header = encode({ x402Version: 2, payload: { delegationManager: Wallet.createRandom().address, delegator: d.account, permissionContext: "0x00" } });
-    const r = await at({})(url, { headers: { [HEADERS.payment]: header } });
-    expect(r.status).toBe(402); expect(decode(r.headers.get(HEADERS.settled)).errorReason).toBe("NothingArrived");
+    const r = await at({ chain: count })(url, { headers: { [HEADERS.payment]: header } });
+    expect(r.status).toBe(402); expect(decode(r.headers.get(HEADERS.settled)).errorReason).toBe("UnknownManager"); expect(called).toBe(0);
+  });
+  test("S-1. an account that says yes to everything and pays nothing does not fool the seller, and cannot burn much", async () => {
+    // It answers every signature with yes and every payment with done. The manager is the real one.
+    const yes = `0x${"60398060095f395ff3"}${"5f3560e01c631626ba7e14602a57"}${"60205f52600160205260206040526020606052600160805260a05ff3"}${"5b631626ba7e60e01b5f5260205ff3"}`;
+    const account = (await chain.send(owner, { data: yes })).created; const grant = { ...policy.grant, account }; const digest = digestOf(chain.chainId, d.manager, grant); const false_ = { ...policy, grant, digest };
+    let gas; const watch = { send: (who, tx) => { gas = tx.gas; return chain.send(who, tx); } };
+    const { response, receipt } = await go({ chain: watch }, { sign: async (o) => ({ delegationManager: d.manager, delegator: account, permissionContext: d.context(false_, 0, await d.order(agent, false_, 0, o.payTo, BigInt(o.amount), { redeemer: carrier.address })) }) });
+    expect([response.status, receipt.errorReason]).toEqual([402, "NothingArrived"]); expect(gas).toBeLessThan(1_000_000n);
+  });
+  test("S-3. an order that anybody could bring first is not taken", async () => {
+    const open = async (o) => ({ delegationManager: d.manager, delegator: d.account, permissionContext: d.context(policy, 0, await d.order(agent, policy, 0, o.payTo, BigInt(o.amount))) });
+    expect((await go({}, { sign: open })).receipt.errorReason).toBe("OrderNotForYou");
   });
   test("only the agent's key buys", async () => { expect((await go({}, { sign: sign(other) })).receipt.errorReason).toBe("NotTheAgent"); });
   test("rubbish is a 400, not a payment", async () => { for (const h of ["x", encode({}), encode({ payload: { delegationManager: "0x1" } })]) expect((await at({})(url, { headers: { [HEADERS.payment]: h } })).status).toBe(400); });
@@ -58,6 +72,7 @@ test("the option is checked before anything is signed", () => {
   const token = shop.address; const o = { scheme: "exact", network: "eip155:84532", amount: "10000", asset: token, payTo: other.address, extra: { assetTransferMethod: "erc7710" } };
   const pick = (accepts) => chooseOption({ x402Version: 2, accepts }, { chainId: 84532, token });
   expect(pick([{ ...o, amount: "20000" }, o])).toEqual(o); // the cheaper one
+  const named = { ...o, amount: "20000", extra: { ...o.extra, facilitators: [agent.address] } }; expect(pick([o, named])).toEqual(named); // S-3: rather one that says who will bring it
   for (const bad of [{ network: "eip155:8453" }, { asset: other.address }, { scheme: "upto" }, { extra: { assetTransferMethod: "eip3009" } }, { amount: "-1" }, { amount: "0" }, { amount: "1.5" }, { payTo: "bob" }]) expect(() => pick([{ ...o, ...bad }])).toThrow("takes no payment");
   expect(() => chooseOption({ x402Version: 1, accepts: [o] }, { chainId: 84532, token })).toThrow("version 2");
 });

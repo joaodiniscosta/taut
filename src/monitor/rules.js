@@ -47,7 +47,7 @@ export function readRules(raw = {}) {
 }
 
 const COUNT = ["", "", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
-const median = (l) => { const s = [...l].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2n; };
+export const median = (l) => { const s = [...l].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2n; };
 const hourIn = (time, zone) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", hourCycle: "h23" }).format(time * 1000));
 
 const plain = (v) => JSON.parse(JSON.stringify(v, (_, x) => (typeof x === "bigint" ? { n: String(x) } : x instanceof Map ? { m: [...x] } : x)));

@@ -47,7 +47,7 @@ export async function walletChain(injected = globalThis.ethereum, { poll = 1500,
       const response = await asked(() => (who === signer ? signer : who.connect(provider)).sendTransaction({ to, data, value }));
       let r;
       try { r = await response.wait(); } catch (e) { if (!e.receipt) throw e; r = e.receipt; }
-      return { hash: r.hash, from: r.from, to: r.to, block: r.blockNumber, time: await chain.now(), ok: r.status === 1, gas: Number(r.gasUsed), created: r.contractAddress, error: r.status === 1 ? null : "0x", logs: r.logs };
+      return { hash: r.hash, nonce: response.nonce, from: r.from, to: r.to, block: r.blockNumber, time: await chain.now(), ok: r.status === 1, gas: Number(r.gasUsed), created: r.contractAddress, error: r.status === 1 ? null : "0x", logs: r.logs };
     },
     /** The agent pays its own way: the owner lends it a little test ether. */
     async fuel(address) {

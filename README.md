@@ -22,7 +22,7 @@ It is not a rare case. Thirteen open models read thirty-five messages from thiev
 4. **Worst case.** The agent's key is stolen and nobody reacts. Taut makes every payment the policy allows and compares the result with the number it had calculated. Then try it with a monitor watching, and see what that saves.
 5. **Report.** One file with the policy, the proof, the attacks and the log. The evidence is also there as JSON, and the log as CSV.
 
-While the page is open, any permission can be revoked at any moment, even in the middle of an attack, and one button ends every policy at once. On a public network, keep the link that **Connect** gives you: with it you can stop the policy after the tab is closed. A policy also ends by itself, after 90 days unless you say otherwise. And it can have a **guardian**: a colleague, or a monitor, who can stop it for good with a signature that costs nothing, and can do nothing else.
+While the page is open, any permission can be revoked at any moment, even in the middle of an attack, and one button ends every policy at once. On a public network, keep the link that **Connect** gives you: with it and your wallet you can do the same after the tab is closed, approve a payment, or take the money out. A policy also ends by itself, after 90 days unless you say otherwise. And it can have a **guardian**: a colleague, or a monitor, who can stop it for good with a signature that costs nothing, and can do nothing else.
 
 ## Use it with your own agent
 
@@ -42,7 +42,7 @@ A policy is a short file that people can read and review:
 
 It is strict on purpose. A key that nobody knows, or one that is there twice, is an error and not a surprise. Payees are addresses, or names that end in `.test` to try things out. The app writes and opens these files under **Connect**.
 
-**Over MCP.** This gives any MCP client four tools: see the limits, pay, buy from an API, and see what was paid. There is no tool to raise a limit or to approve a payment. It only buys from the hosts you name, for example `--seller api.example.com`: a fooled agent could put a secret in any other address. When one needs your approval, your client asks you in the sandbox. On a public network you approve it in the app, in the tab where you signed.
+**Over MCP.** This gives any MCP client four tools: see the limits, pay, buy from an API, and see what was paid. There is no tool to raise a limit or to approve a payment. It only buys from the hosts you name, for example `--seller api.example.com=0.5`, where 0.5 is the most that one request may cost: a fooled agent could put a secret in any other address. A bill that looks like one already paid, or is far dearer than usual, waits for a yes from you. When one needs your approval, your client asks you in the sandbox. On a public network you approve it in the app, in the tab where you signed.
 
 ```json
 { "mcpServers": { "taut": { "command": "npx", "args": ["-y", "https://joaodiniscosta.github.io/taut/taut.tgz", "mcp", "--policy", "/path/to/policy.json"] } } }
@@ -102,7 +102,7 @@ taut watch taut-watch.json --key guardian.key --stop high --state seen.json --we
 | The same bill twice | Within a day | `repeated` |
 | Payments out of hours | Off, until you give the hours and the time zone | `hours` |
 
-It also says when it cannot see the network, and when a node leaves payments out. It is a second line and not the limit: in the example of the app it cuts a robbery of €4,200 to €3,480, because what was open is gone before anybody can react, and a patient thief stays below its rules.
+It asks two nodes of different people and compares them, so one that hides payments is found out. It also says when it cannot see the network. It is a second line and not the limit: in the example of the app it cuts a robbery of €4,200 to €3,480, because what was open is gone before anybody can react, and a patient thief stays below its rules.
 
 ## The number
 
@@ -138,13 +138,15 @@ The tests try to break it on the compiled contracts. A random thief never passes
 | --- | --- |
 | [Threat model](docs/threat-model.md) | What is protected, from whom, and what is left out |
 | [Security review](docs/security-review.md) | 22 findings of three adversarial reviews, all fixed, each with a test |
-| [Independent adversarial review](audit/REPORT.md) | 13 more findings of December 2026, fixed, each with a test. It is not a professional audit |
+| [Independent adversarial review](audit/REPORT.md) | 13 more findings of December 2026, fixed, each with a test, and [what was done](audit/REPORT.md#after-the-review) about what it left open. It is not a professional audit |
 | Proofs | 7 properties of the contracts, for all values, with Halmos |
 | Fuzzing | 9 properties, 50,000 cases each, against a model that adds up every payment from scratch |
 | Invariants | 6, over 500,000 random actions of an agent, an owner, a guardian and strangers |
 | Mutation | 80 mistakes put into the contracts one at a time, all noticed by the tests, and 22 of them by the proofs too |
 
-The review is internal. Nobody else has audited the contracts, so keep real money away from them.
+The reviews are not audits by a third party, so keep real money away from the contracts.
+
+**Pin what you run.** The address of `taut.tgz` always has the newest version. `npm install --save-exact https://joaodiniscosta.github.io/taut/taut.tgz` writes its hash in your lockfile, and `npx taut` then runs that one. To see that it was built here, from which commit: `gh attestation verify taut.tgz --repo joaodiniscosta/taut`.
 
 ## The agent under test
 

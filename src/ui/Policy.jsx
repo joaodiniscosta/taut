@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { PERIODS, euro } from "../lib/money";
 import { badAddress, payee } from "../lib/payees";
+import { uncapped } from "../policy/file";
 import { EXAMPLES, MAX_ROWS } from "../session";
 import { WhatYouSign } from "./Signed";
 
@@ -31,7 +32,7 @@ function Row({ p, i, session }) {
 }
 
 export function Policy({ session, state }) {
-  const { permissions, draft, busy, signed, changed, closed, holds, horizon, valid } = state; const done = signed && !changed && !closed; const worst = session.worst(); const short = worst.topped > worst.total;
+  const { permissions, draft, busy, signed, changed, closed, holds, horizon, valid } = state; const done = signed && !changed && !closed; const worst = session.worst(); const short = worst.topped > worst.total; const open = uncapped(permissions);
   return (
     <div className="columns policy">
       <section>
@@ -57,6 +58,7 @@ export function Policy({ session, state }) {
           <label>Count the worst case over<select value={horizon} onChange={(e) => session.setHorizon(Number(e.target.value))}>{[[7, "7 days"], [30, "30 days"], [90, "90 days"], [365, "a year"]].map(([d, n]) => <option key={d} value={d}>{n}</option>)}</select></label>
           <label className="who-stops">Who else can stop it<select value={state.guardian.kind} onChange={(e) => session.setGuardian({ kind: e.target.value })}><option value="none">Nobody</option><option value="test">A guardian for this test</option><option value="address">A guardian of mine</option></select></label>
           {state.guardian.kind === "address" && <label className="wide">Address of the guardian<input value={state.guardian.address} placeholder="0x…" maxLength="42" spellCheck="false" autoCapitalize="off" autoComplete="off" onChange={(e) => session.setGuardian({ address: e.target.value.trim() })} /></label>}
+          {open.length > 0 && <p className="small">{open.length === permissions.length ? "Every permission" : open.map((x) => `“${x}”`).join(", ")} can pay its whole limit in one payment. If the bills are smaller, a cap per payment refuses one that is inflated.</p>}
           {short && <p className="small">The account holds less than these limits allow. If more money comes in, the agent could cost up to {euro(worst.topped)}.</p>}
         </div>
         <WhatYouSign session={session} state={state} />

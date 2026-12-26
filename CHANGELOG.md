@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.2.0, 26 December 2026
+
+Everything that an [independent adversarial review](audit/REPORT.md) found, and what it left open.
+
+### Fixed
+
+- **The 13 findings of the review**, 2 of them high: the page cut a pasted address and paid another one, and nobody could stop a policy after closing the tab. Each has a test that fails on 1.1.0.
+- **The link from Connect does all that the tab did.** With the wallet of the owner it also shows what was spent, revokes or restores one permission, approves a payment, ends every policy and takes the money out.
+- **A bill that comes twice, or is far dearer than usual, waits for a person.** The contract cannot tell, because the payee is on the list. The MCP server can, and asks.
+- **One node cannot lie to the monitor.** It compares two nodes of different people: what was spent, whether the policy is over, and whether an order to stop arrived.
+- **A node cannot say where new contracts are.** The page works the addresses out.
+- **The sample x402 seller** only calls the contract it knows, with little gas, and takes only orders that nobody else can bring first.
+- **In a frame of another site the page shows no buttons.**
+
+### Changed
+
+- `taut_fetch` only talks to the sellers that you name with `--seller <host>`, and `--seller <host>=0.5` caps the price of one request. **An agent that bought from real APIs needs this option now.**
+- With `--agent`, the MCP server keeps a file next to the agent file with what was paid.
+- `taut check` and the app say when a permission can pay its whole limit at once.
+- `taut.tgz` has a signed statement of the commit it was built from: `gh attestation verify taut.tgz --repo joaodiniscosta/taut`.
+
 ## 1.1.0, 26 December 2026
 
 Taut puts a limit on what an AI agent can spend. You sign a policy, see the most it could ever cost you, and prove it by robbing the account on real contracts.
