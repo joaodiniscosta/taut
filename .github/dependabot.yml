@@ -21,3 +21,9 @@ updates:
       packages:
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      # A new major version is a decision, not maintenance.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # The contracts were reviewed and tested with one exact compiler.
+      - dependency-name: solc
