@@ -42,7 +42,7 @@ A policy is a short file that people can read and review:
 
 It is strict on purpose. A key that nobody knows, or one that is there twice, is an error and not a surprise. Payees are addresses, or names that end in `.test` to try things out. The app writes and opens these files under **Connect**.
 
-**Over MCP.** This gives any MCP client four tools: see the limits, pay, buy from an API, and see what was paid. There is no tool to raise a limit or to approve a payment. When one needs your approval, your client asks you.
+**Over MCP.** This gives any MCP client four tools: see the limits, pay, buy from an API, and see what was paid. There is no tool to raise a limit or to approve a payment. It only buys from the hosts you name, for example `--seller api.example.com`: a fooled agent could put a secret in any other address. When one needs your approval, your client asks you.
 
 ```json
 { "mcpServers": { "taut": { "command": "npx", "args": ["-y", "https://joaodiniscosta.github.io/taut/taut.tgz", "mcp", "--policy", "/path/to/policy.json"] } } }

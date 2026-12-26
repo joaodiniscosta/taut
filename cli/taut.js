@@ -26,6 +26,7 @@ const HELP = `Taut: spending limits for AI agents. Test networks only.
   taut mcp --policy <policy.json>    an MCP server with a chain of its own, to try things out
   taut mcp --agent <agent.json>      an MCP server for a policy signed in the app, on a test network
       --rpc <url>              another address for the network
+      --seller <host>          an address that taut_fetch may use. It can be given more than once, and without it there is none
       --allow-local            let taut_fetch use this computer and its network
 
   taut watch <watch.json>      a monitor for a policy signed in the app, on a test network
@@ -52,7 +53,7 @@ const stop = (message) => { throw Object.assign(new Error(message), { friendly: 
 const number = (v, name) => { if (v === undefined) return null; const n = Number(v); if (!Number.isFinite(n) || n < 0) throw Object.assign(new Error(`--${name} has to be a number.`), { friendly: true }); return n; };
 
 try {
-  const { values: v, positionals: [command, path, other] } = parseArgs({ allowPositionals: true, options: { "max-loss": { type: "string" }, days: { type: "string" }, "allow-anyone": { type: "boolean" }, "max-valid-days": { type: "string" }, "require-guardian": { type: "boolean" }, report: { type: "string" }, json: { type: "boolean" }, policy: { type: "string" }, agent: { type: "string" }, rpc: { type: "string", multiple: true }, "max-increase": { type: "string" }, webhook: { type: "string" }, stop: { type: "string" }, key: { type: "string" }, rules: { type: "string" }, state: { type: "string" }, every: { type: "string" }, heartbeat: { type: "string" }, once: { type: "boolean" }, "allow-local": { type: "boolean" }, help: { type: "boolean", short: "h" } } });
+  const { values: v, positionals: [command, path, other] } = parseArgs({ allowPositionals: true, options: { "max-loss": { type: "string" }, days: { type: "string" }, "allow-anyone": { type: "boolean" }, "max-valid-days": { type: "string" }, "require-guardian": { type: "boolean" }, report: { type: "string" }, json: { type: "boolean" }, policy: { type: "string" }, agent: { type: "string" }, rpc: { type: "string", multiple: true }, "max-increase": { type: "string" }, webhook: { type: "string" }, stop: { type: "string" }, key: { type: "string" }, rules: { type: "string" }, state: { type: "string" }, every: { type: "string" }, heartbeat: { type: "string" }, once: { type: "boolean" }, seller: { type: "string", multiple: true }, "allow-local": { type: "boolean" }, help: { type: "boolean", short: "h" } } });
   if (command === "check" && path && !v.help) {
     const r = await check(read(path), { maxLoss: number(v["max-loss"], "max-loss"), days: number(v.days, "days") ?? 30, allowAnyone: v["allow-anyone"] ?? false, maxValidDays: number(v["max-valid-days"], "max-valid-days"), requireGuardian: v["require-guardian"] ?? false });
     if (v.report) writeFileSync(v.report, r.report());
@@ -60,7 +61,7 @@ try {
     process.exit(r.ok ? 0 : 1);
   } else if (command === "mcp" && (v.policy || v.agent) && !v.help) {
     if (v.agent) secret(v.agent, "agent");
-    const { mcp } = await import("./mcp"); await mcp({ policy: v.policy && read(v.policy), agentFile: v.agent && read(v.agent), rpc: v.rpc?.[0], allowLocal: v["allow-local"] ?? false });
+    const { mcp } = await import("./mcp"); await mcp({ policy: v.policy && read(v.policy), agentFile: v.agent && read(v.agent), rpc: v.rpc?.[0], allowLocal: v["allow-local"] ?? false, sellers: v.seller ?? [] });
   } else if (command === "diff" && path && other && !v.help) {
     const { diff } = await import("../src/policy/diff"); const { readPolicy } = await import("../src/policy/file"); const one = (p) => { try { return readPolicy(read(p)); } catch (e) { if (e.problems) stop(`${p}\n${e.message}`); throw e; } };
     const d = diff(one(path), one(other), { days: number(v.days, "days") ?? 30 }); const more = d.now.total - d.was.total; const most = number(v["max-increase"], "max-increase"); const ok = most === null || more <= most;

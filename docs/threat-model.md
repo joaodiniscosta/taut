@@ -114,6 +114,7 @@ By [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-mode
 | An order is brought twice, late, or by somebody else | S | Each works once, ends after its seconds, and can name who may bring it | Nothing |
 | The seller collects and says that it failed, or says nothing | R | The contract is asked whether the order was paid, whatever the seller answers | An order that is still open can be collected until it ends. The history finds out |
 | The answer of the seller tells the agent what to do | T | It reaches the agent marked as information from that address | The agent can still be fooled. See the first table |
+| A fooled agent puts a secret in the address it asks for, and pays nothing | I | `taut_fetch` only talks to the hosts that the owner named with `--seller`, and there is none by default. It is checked before the name is looked up | A seller on the list can be sent anything. What other tools of the agent can send is outside Taut |
 | The address leads into the owner's own network (SSRF) | I | Only https, the name is looked up once, addresses of private networks are refused, redirects are not followed | Another public service that trusts the owner's address |
 
 ### The monitor

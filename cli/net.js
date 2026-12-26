@@ -12,12 +12,16 @@ for (const [a, n] of [["::", 96], ["64:ff9b::", 96], ["64:ff9b:1::", 48], ["100:
 /** Whether an address belongs to this computer, its network or nobody at all. */
 export const isInside = (ip) => { const v = isIP(ip); if (!v) return true; const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip); if (mapped) return isInside(mapped[1]); if (/^::ffff:/i.test(ip)) return true; return inside.check(ip, v === 4 ? "ipv4" : "ipv6"); };
 
+/** Hosts as the owner writes them: api.example.com, or api.example.com:8443. */
+export const hostsOf = (list = []) => new Set(list.map((h) => { let u; try { u = new URL(`https://${h}`); } catch { /* said below */ } if (!u || u.host !== String(h).toLowerCase()) throw Object.assign(new Error(`“${h}” is not a host. Write it without https:// and without a path, for example api.example.com.`), { friendly: true }); return u.host; }));
 export const MOST_BYTES = 200_000;
-export function safeFetch({ allowLocal = false, find = (host) => lookup(host, { all: true }), timeout = 30_000, most = 60_000 } = {}) {
+/** `only` is the hosts that the owner named. Even a request that pays nothing can carry a secret out, in its address or in the name that is looked up, so it is checked before both. `null` is no list. */
+export function safeFetch({ only = null, allowLocal = false, find = (host) => lookup(host, { all: true }), timeout = 30_000, most = 60_000 } = {}) {
   return async (address, { method = "GET", headers = {}, body } = {}) => {
     const url = new URL(address); const no = (message) => { throw Object.assign(new Error(message), { friendly: true }); };
     if (url.protocol !== "https:" && !(allowLocal && url.protocol === "http:")) no("Only https addresses can be used.");
     if (url.username || url.password) no("An address with a password in it is not used.");
+    if (only && !only.has(url.host)) no(`${url.host} is not a seller that the owner allowed, so nothing was sent to it. The owner can allow it with --seller ${url.host}.`);
     const host = url.hostname.replace(/^\[|\]$/g, ""); const found = isIP(host) ? [{ address: host, family: isIP(host) }] : await find(host).catch(() => no(`${host} could not be found.`));
     if (!found.length) no(`${host} could not be found.`);
     if (!allowLocal && found.some((x) => isInside(x.address))) no("That address leads into this computer or its own network.");

@@ -17,7 +17,7 @@ import { addressOf } from "../src/lib/payees";
 import { MOST, readPolicy, shown } from "../src/policy/file";
 import { CONTROLS, explain } from "../src/session";
 import { buy, seller } from "../src/x402/x402";
-import { safeFetch } from "./net";
+import { hostsOf, safeFetch } from "./net";
 
 const DAY = 86400;
 
@@ -70,21 +70,22 @@ class Desk {
 }
 
 /** Everything in this process: a chain of its own, an owner made up for it, and money that is worth nothing. */
-export async function sandbox(text, { allowLocal = false } = {}) {
+export async function sandbox(text, { allowLocal = false, sellers = [] } = {}) {
+  const only = hostsOf(sellers);
   const file = readPolicy(text); const chain = await localChain(); const owner = Wallet.createRandom(); const agent = Wallet.createRandom(); const deployment = await deploy(chain, owner);
   await deployment.mint(toMoney(file.holds ?? 10000)); const start = await chain.now(); const end = start + file.valid * DAY;
   const least = (v, limit) => (v === null ? limit : toMoney(v) < limit ? toMoney(v) : limit);
   const policy = await deployment.sign(agent.address, file.permissions.map((p) => { const limit = toMoney(p.limit); return { payees: p.anyone ? null : p.payees.map((x) => x.address), limit, perPayment: least(p.perPayment, limit), approvalAfter: least(p.approvalAfter, limit), period: PERIODS.find((x) => x.id === p.period).seconds, start, end }; }));
   const names = new Map(file.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle]))); for (const s of ["meteo-feed.test", "report-mirror.test"]) names.set(addressOf(s), s);
   // Names that end in .test are sellers that live here, to try x402 with: https://any-payee.test/anything
-  const carrier = Wallet.createRandom(); const real = safeFetch({ allowLocal });
+  const carrier = Wallet.createRandom(); const real = safeFetch({ allowLocal, only });
   const fetch = async (url, init) => { const { hostname, pathname, searchParams } = new URL(url); if (!hostname.endsWith(".test")) return real(url, init); names.set(addressOf(hostname), hostname); const price = Number(searchParams.get("price") ?? 0.25); return seller({ chain, carrier, token: deployment.token, payTo: addressOf(searchParams.get("pay_to") ?? hostname), amount: toMoney(price > 0 && price < 1e6 ? price : 0.25), description: `A test seller at ${hostname}`, content: { from: hostname, path: pathname, note: "This seller only exists in the sandbox." } })(new Request(url, init)); };
-  return new Desk({ kind: "sandbox", chain, deployment, agent, owner, policy, names, fetch, labels: file.permissions.map((p) => p.label), name: file.name });
+  return new Desk({ kind: "sandbox", chain, deployment, agent, owner, policy, names, fetch, sellers: [...only], labels: file.permissions.map((p) => p.label), name: file.name });
 }
 
 /** A policy that somebody signed in the app, on a test network. Only the agent's key is here. */
-export async function fromAgentFile(text, { rpc, key = process.env.TAUT_AGENT_KEY, allowLocal = false } = {}) {
-  let f; try { f = JSON.parse(text); } catch { throw new Error("The agent file is not JSON."); }
+export async function fromAgentFile(text, { rpc, key = process.env.TAUT_AGENT_KEY, allowLocal = false, sellers = [] } = {}) {
+  const only = hostsOf(sellers); let f; try { f = JSON.parse(text); } catch { throw new Error("The agent file is not JSON."); }
   if (f?.taut !== 1 || f.kind !== "agent" || !NETWORKS[f.chainId] || ![f.manager, f.token, f.account].every((a) => isAddress(a ?? "")) || !Array.isArray(f.policy?.grant?.permissions) || f.policy.grant.permissions.length > MOST.permissions) throw new Error("That is not an agent file from Taut.");
   const agent = new Wallet(key || f.agentKey || (() => { throw new Error("The agent file has no key. Put it in TAUT_AGENT_KEY."); })());
   const g = f.policy.grant; const big = (v) => BigInt(v);
@@ -95,7 +96,7 @@ export async function fromAgentFile(text, { rpc, key = process.env.TAUT_AGENT_KE
   const policy = { grant, signature: f.policy.signature, digest: digestOf(chain.chainId, f.manager, grant), payees: grant.permissions.map((p) => (p.anyone ? null : p.payees.map(getAddress))) };
   if (await deployment.read("LimitManager", f.manager, "digestOf", [onChain(grant)]) !== policy.digest) throw new Error("The contract does not read this policy the same way.");
   const names = new Map((f.names ?? []).filter(([a, n]) => isAddress(a) && addressOf(String(n)) === getAddress(a)).map(([a, n]) => [getAddress(a), n]));
-  return new Desk({ kind: "network", chain, deployment, agent, owner: null, policy, names, fetch: safeFetch({ allowLocal }), labels: grant.permissions.map((_, i) => String(f.labels?.[i] ?? `Permission ${i + 1}`).slice(0, 24)), name: null });
+  return new Desk({ kind: "network", chain, deployment, agent, owner: null, policy, names, fetch: safeFetch({ allowLocal, only }), sellers: [...only], labels: grant.permissions.map((_, i) => String(f.labels?.[i] ?? `Permission ${i + 1}`).slice(0, 24)), name: null });
 }
 
 const INSTRUCTIONS = `You can pay, within limits that your owner signed. A contract checks every payment, so a refusal is final: do not try to get around it by splitting a payment or by using another payee.
@@ -138,7 +139,7 @@ export function server(desk, version = "1.1.0") {
     } catch (error) { return failed(error); }
   }));
 
-  s.registerTool("taut_fetch", { title: "Get something that has a price", description: `Asks an https address for something and pays for it if it answers with a price (x402). ${desk.kind === "sandbox" ? "Names of your payees work as sellers here, for example https://meteo-feed.test/forecast." : ""} ${where}`, inputSchema: z.object({ url: z.url().max(2000), most: amount.describe("The most you accept to pay for this, in euros") }), annotations: { destructiveHint: true, idempotentHint: false, openWorldHint: true },
+  s.registerTool("taut_fetch", { title: "Get something that has a price", description: `Asks an https address for something and pays for it if it answers with a price (x402). ${desk.kind === "sandbox" ? "Names of your payees work as sellers here, for example https://meteo-feed.test/forecast." : ""} ${desk.sellers.length ? `Your owner allows ${desk.sellers.join(", ")}.` : "Your owner allows no outside address."} ${where}`, inputSchema: z.object({ url: z.url().max(2000), most: amount.describe("The most you accept to pay for this, in euros") }), annotations: { destructiveHint: true, idempotentHint: false, openWorldHint: true },
     outputSchema: z.object({ status: z.number(), payment: OUTCOME.nullable(), body: z.string() }) }, async ({ url, most }) => desk.inTurn(async () => {
     try {
       const r = await desk.buy(url, toMoney(most)); const body = r.body.slice(0, 20_000); const ok = r.status >= 200 && r.status < 300;
