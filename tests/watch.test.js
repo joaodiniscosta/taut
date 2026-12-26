@@ -73,6 +73,11 @@ describe("the monitor on a network", () => {
     const fake = { ...s.policy, grant: { ...s.policy.grant, salt: 1n, guardian: owner.address } }; expect((await s.deployment.stop(owner, fake, "0x")).ok).toBe(true); await mine(); // anybody can write a stop of a policy that was never signed
     const m = watch(s); expect(await m.look()).toEqual([]); expect(m.over).toBeNull(); expect(m.payments).toEqual([]);
   });
+  test("a node that leaves payments out is found out", async () => {
+    const s = await setup(); const real = connectTo([url], 31337); const m = watch(s, { connect: async () => ({ ...await real(), logs: async () => [] }) }); expect(await m.look()).toEqual([]); await s.pay(0, 30); expect(rulesOf(await m.look())).toEqual([]);
+    const a = await m.look(); expect(rulesOf(a)).toEqual(["missing", "stop"]); expect(a[0].says).toContain("“Rent” spent €30 in this period, and the network only showed €0"); const honest = watch(await setup()); await honest.look(); await honest.look(); expect(honest.lost).toBeNull();
+  });
+  test("a name in the file cannot write to the terminal", async () => { const s = await setup(); const f = JSON.parse(s.text); f.labels[0] = "Rent\u001b[2J\nX"; expect(readWatchFile(JSON.stringify(f)).labels[0]).toBe("Rent [2J X"); });
   test("what the owner does is told too", async () => { const s = await setup(); const m = watch(s); await s.deployment.revoke(s.policy, 1); await s.deployment.approve(s.policy, 0, s.shops[0], toMoney(10)); await s.deployment.revokeAll(); await mine(); const a = await m.look(); expect(a.map((f) => [f.rule, f.severity])).toEqual([["revoked", "low"], ["approved", "informational"], ["revoked", "medium"]]); expect(a[0].says).toBe("Hosting"); expect(m.over).toBe("revoked"); });
   test("the wrong key, and files that are not one", async () => {
     const s = await setup(); expect(() => watch(s, { key: KEY(2) })).toThrow("the guardian of this policy is"); expect(() => watch(s, { key: null })).toThrow("--key"); const f = JSON.parse(s.text);

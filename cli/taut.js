@@ -79,6 +79,6 @@ try {
     });
     console.error(`taut: watching ${file.digest.slice(0, 10)}… on ${NETWORKS[file.chainId].name}${v.stop ? `, and it stops the agent from ${v.stop} up` : ", and it only tells"}.`);
     const end = new AbortController(); for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => end.abort());
-    const over = await monitor.run({ every: number(v.every, "every") ?? 12, heartbeat: number(v.heartbeat, "heartbeat") ?? 0, once: v.once, signal: end.signal }); if (over) console.error(`taut: the policy is ${over}. There is nothing left to watch.`); process.exit(0);
+    const over = await monitor.run({ every: Math.max(1, number(v.every, "every") ?? 12), heartbeat: number(v.heartbeat, "heartbeat") ?? 0, once: v.once, signal: end.signal }); if (over) console.error(`taut: the policy is ${over}. There is nothing left to watch.`); process.exit(0);
   } else { console.log(HELP); process.exit(v.help || !command ? 0 : 2); }
 } catch (error) { console.error(error.friendly || error.code?.startsWith?.("ERR_PARSE_ARGS") ? error.message : error); process.exit(2); }

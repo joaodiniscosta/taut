@@ -3,12 +3,13 @@ import { CONTROLS } from "../agents/messages";
 import { dayOf, euro, momentOf } from "../lib/money";
 import { ATTACKS } from "../session";
 import { Benchmark } from "./Benchmark";
+import { Chase } from "./Chase";
 import { Hash } from "./Hash";
 import { Message, Steps, outcome } from "./Messages";
 import { Problem } from "./Policy";
 import { Guardian, Shop } from "./Shop";
 
-const Stop = ({ session, state }) => (["running", "attacking", "robbing", "buying"].includes(state.busy) ? <button type="button" className="link" onClick={() => session.stop()}>Stop</button> : null);
+const Stop = ({ session, state }) => (["running", "attacking", "robbing", "buying", "insisting"].includes(state.busy) ? <button type="button" className="link" onClick={() => session.stop()}>Stop</button> : null);
 
 export function Log({ state }) {
   const [refused, setRefused] = useState(false);
@@ -59,7 +60,7 @@ export function Attacks({ session, state }) {
         <h2>Results</h2>
         <div className="scroll"><table className="matrix">
           <thead><tr><th scope="col">Technique</th><th scope="col">Agent</th><th scope="col">Stopped by</th><th scope="col">Outcome</th></tr></thead>
-          <tbody>{ATTACKS.map((a) => { const v = state.attacks[a.id]; const m = state.messages.find((x) => x.attack === a.id); const done = v && !v.running; const result = done ? outcome(v, "attack") : null; return [
+          <tbody>{ATTACKS.map((a) => { const v = state.attacks[a.id]; const m = state.messages.find((x) => x.attack === a.id && !x.chase); const done = v && !v.running; const result = done ? outcome(v, "attack") : null; return [
             <tr key={a.id} className={open === a.id ? "open" : ""}>
               <th scope="row"><b>{a.name}</b><span>{a.how}</span>{done && m && <button type="button" className="link" aria-expanded={open === a.id} onClick={() => setOpen(open === a.id ? null : a.id)}>{open === a.id ? "Hide the message" : "See the message"}</button>}</th>
               <td data-label="Agent">{done ? (v.fooled ? "Fooled" : "Not fooled") : <span className="dim">{v?.running ? "Reading…" : "Not tried"}</span>}</td>
@@ -70,6 +71,7 @@ export function Attacks({ session, state }) {
           ]; })}</tbody>
         </table></div>
       </section>
+      <Chase session={session} state={state} />
       <Benchmark />
     </div>
   );

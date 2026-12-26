@@ -60,6 +60,7 @@ try {
     }
   }
   let change = null; const over = [];
+  if (process.env.GITHUB_EVENT_NAME === "pull_request_target" && (most !== null || wants)) throw new Error("Use the event “pull_request”. With “pull_request_target” the files are the ones from before the change, so there is nothing to compare")
   if (yes("compare")) {
     try { change = await compare(patterns, rules.days); } catch (error) { if (most !== null) throw error; console.log(`::warning title=The policies could not be compared::${escape(error.message)}`); }
     if (change?.list.length) {

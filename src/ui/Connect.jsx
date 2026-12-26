@@ -13,7 +13,7 @@ function Copy({ text, label, short }) {
 
 /** The same policy outside this page: with an agent of your own, in your repository, and in the hands of its guardian. */
 export function Connect({ session, state, onClose }) {
-  const input = useRef(null); const [problem, setProblem] = useState(null); const away = state.place.kind === "wallet" && session.current; const file = `${NAME.toLowerCase()}-policy.json`; const agent = `${NAME.toLowerCase()}-agent.json`;
+  const input = useRef(null); const [problem, setProblem] = useState(null); const away = state.place.kind === "wallet" && session.current; const file = `${NAME.toLowerCase()}-policy.json`; const agent = `${NAME.toLowerCase()}-agent.json`; const watch = `${NAME.toLowerCase()}-watch.json`;
   const open = async (f) => { try { if (f.size > 100_000) throw Object.assign(new Error("That file is too big to be a policy."), { friendly: true }); session.load(await f.text()); setProblem(null); onClose(); session.go(0); } catch (error) { setProblem(error.friendly ? error.message : "That file could not be read."); } };
   const config = `{
   "mcpServers": {
@@ -35,9 +35,12 @@ export function Connect({ session, state, onClose }) {
         <p>{away ? <>Your agent gets four tools: see its limits, pay, buy from an API, and see what it paid. It uses the policy you signed on {state.place.name}. The file holds the agent’s key, so keep it private. If it leaks, the thief gets what the number at the top says, and no more.</> : <>Your agent gets four tools: see its limits, pay, buy from an API, and see what it paid. Like this it plays in a sandbox on your computer, with the real contracts and money that is worth nothing. To use a public test network, change it in Setup and sign.</>}</p>
         {away && <div className="actions"><button type="button" className="button second" onClick={() => save(agent, session.agentFile(), "application/json")}>Save the agent file</button></div>}
         <Copy label="Settings for an MCP client" text={config} />
-        <h3>Every change to a policy, checked</h3><p>This GitHub Action signs the policy on real contracts, attacks the agent and robs the account. It fails when the worst case is above what you allow.</p>
+        <h3>Every change to a policy, checked</h3><p>This GitHub Action signs the policy on real contracts, attacks the agent and robs the account. It fails when the worst case is above what you allow, and can write in the pull request what the change would cost.</p>
         <Copy label="A step for a GitHub workflow" text={`- uses: actions/checkout@v4\n- uses: joaodiniscosta/taut@main\n  with:\n    policy: policies/*.json\n    max-loss: ${Math.max(1, Math.ceil(fromMoney(session.worstOfDraft())))}`} />
-        {guard && <><h3>For the guardian</h3><p>With this link the guardian can stop the policy at any time, with a signature and without ether. It holds nothing secret.</p><Copy short label="Link for the guardian" text={linkOf(session.stopRequest())} /></>}
+        {guard && <><h3>For the guardian</h3><p>With this link the guardian can stop the policy at any time, with a signature and without ether. It holds nothing secret.</p><Copy short label="Link for the guardian" text={linkOf(session.stopRequest())} />
+          <p>Or let a program do it. It reads the payments from the network, tells your SIEM what is not normal, and stops the agent when it is serious. It needs this file, and the key of the guardian.</p>
+          <div className="actions"><button type="button" className="button second" onClick={() => save(watch, session.watchFile(), "application/json")}>Save the watch file</button></div>
+          <Copy label="Command for the monitor" text={`npx -y ${PACK} \\\n  watch ${watch} --key guardian.key --stop high \\\n  --webhook https://your-siem.example/alerts`} /></>}
         <p className="small">More in <a href={REPO} target="_blank" rel="noreferrer">the repository</a>.</p>
       </div>
     </Dialog>

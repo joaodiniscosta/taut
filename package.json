@@ -38,6 +38,7 @@
     "@modelcontextprotocol/server": "^2.6.0",
     "@vitejs/plugin-react": "^6.4.0",
     "esbuild": "^0.28.2",
+    "marked": "^18.4.4",
     "solc": "0.8.39",
     "vite": "^8.4.6",
     "vitest": "^5.1.2",

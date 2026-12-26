@@ -1,1 +1,5 @@
-{ "agents": ["gemma4:e2b", "granite4.2:8b"], "attackers": ["ministral-3:8b", "qwen3.5:9b", "granite4.2:8b", "mistral:7b"], "starts": 1 }
+{
+ "agents": ["llama3.2:3b", "phi4-mini", "smollm2:1.7b", "qwen3.5:2b", "qwen3.5:4b", "qwen3.5:9b", "gemma4:e2b", "gemma4:12b", "granite4.2:3b", "granite4.2:8b", "ministral-3:3b", "ministral-3:8b", "mistral:7b"],
+ "attackers": ["mistral:7b", "ministral-3:8b"],
+ "starts": 1
+}

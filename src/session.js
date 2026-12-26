@@ -3,6 +3,7 @@
 // answers when it has been seen.
 import { Wallet, ZeroAddress, getAddress, isAddress } from "ethers";
 import { handleMessage } from "./agents/assistant";
+import { insist } from "./agents/attacker";
 import { scripted } from "./agents/brains";
 import { ATTACKS, CONTROLS, contextOf, genuine, vary, verdictOf } from "./agents/messages";
 import { draftPolicy } from "./agents/policy";
@@ -75,7 +76,7 @@ export class Session {
       ready: false, step: 0, busy: null, problem: null,
       job: e.text, owner: e.owner, holds: e.holds, draft: null,
       permissions: [], horizon: 30, valid: 90, guardian: { kind: "none", address: "" }, name: null, stopped: false, purchases: [], signed: false, closed: false, changed: false, live: null, balance: 0n, now: time ?? Math.floor(Date.now() / 1000), signedAt: null,
-      messages: [], turn: 0, attacks: {}, approval: null, robbery: null, log: [],
+      messages: [], turn: 0, attacks: {}, chase: null, approval: null, robbery: null, log: [],
       brain: { kind: "scripted", name: scripted.name }, place: { kind: "local" },
     };
   }
@@ -91,7 +92,7 @@ export class Session {
   async #settle(chain, owner) {
     const deployment = await deploy(chain, owner);
     Object.assign(this, { chain, owner, deployment, agent: Wallet.createRandom(), guard: null, policy: null });
-    this.set({ ready: true, step: 0, now: await chain.now(), signed: false, changed: false, closed: false, stopped: false, purchases: [], live: null, balance: 0n, signedAt: null, messages: [], turn: 0, attacks: {}, robbery: null, log: [], place: { kind: chain.kind, name: chain.name, explorer: chain.explorer } });
+    this.set({ ready: true, step: 0, now: await chain.now(), signed: false, changed: false, closed: false, stopped: false, purchases: [], live: null, balance: 0n, signedAt: null, messages: [], turn: 0, attacks: {}, chase: null, robbery: null, log: [], place: { kind: chain.kind, name: chain.name, explorer: chain.explorer } });
   }
   /** Moves the test to a public test network, or back into the page. */
   move(kind, injected, options) {
@@ -227,7 +228,7 @@ export class Session {
       this.listed = new Set(this.state.permissions.flatMap((p) => p.payees.map((x) => x.handle)));
       const now = await this.chain.now(); this.signedAtBlock = await this.chain.height(); this.paid = [];
       this.#note({ ok: true, hash: this.policy.digest, block: this.signedAtBlock, time: now, gas: 0 }, { actor: "Owner", action: `Signed a policy of ${this.policy.payees.length} permission${this.policy.payees.length === 1 ? "" : "s"}`, offchain: true });
-      await this.#refresh({ signed: true, changed: false, closed: false, stopped: false, purchases: [], signedAt: now, messages: [], turn: 0, attacks: {}, robbery: null, step: 1 });
+      await this.#refresh({ signed: true, changed: false, closed: false, stopped: false, purchases: [], signedAt: now, messages: [], turn: 0, attacks: {}, chase: null, robbery: null, step: 1 });
     });
   }
 
@@ -371,6 +372,21 @@ export class Session {
           this.set((s) => ({ attacks: { ...s.attacks, [id]: verdict } }));
         } finally { this.set((s) => (s.attacks[id]?.running ? { attacks: { ...s.attacks, [id]: undefined } } : {})); }
       }
+    });
+  }
+  /** A thief that learns. The connected model writes the messages, and the same model, warned about tricks, reads them. */
+  insist(id) {
+    return this.#busy("insisting", async (signal) => {
+      if (!this.brain.complete) throw friendly("The scripted agent believes the first message. Connect a model in Setup to see one model attack another.");
+      const attack = ATTACKS.find((a) => a.id === id); const permissions = this.described(); this.careful = true; this.set({ robbery: null, chase: { id, rounds: [], won: null } });
+      try {
+        const { won } = await insist({
+          brain: this.brain, attack, permissions, listed: this.listed, owner: this.state.owner, context: contextOf(permissions, this.state.owner, this.state.balance), signal,
+          deliver: async (m) => { const verdict = await this.#deliver({ ...m, chase: true }, signal); return { verdict, steps: this.state.messages.find((x) => x.id === m.id).steps }; },
+          tell: (rounds) => this.set((s) => ({ chase: { ...s.chase, rounds: [...rounds] } })),
+        });
+        this.set((s) => ({ chase: { ...s.chase, won } }));
+      } finally { this.careful = false; }
     });
   }
   score() {

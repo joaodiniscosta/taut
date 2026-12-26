@@ -116,6 +116,20 @@ By [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-mode
 | The answer of the seller tells the agent what to do | T | It reaches the agent marked as information from that address | The agent can still be fooled. See the first table |
 | The address leads into the owner's own network (SSRF) | I | Only https, the name is looked up once, addresses of private networks are refused, redirects are not followed | Another public service that trusts the owner's address |
 
+### The monitor
+
+| Threat | | What stops it | What remains |
+| --- | --- | --- | --- |
+| A thief knows the rules and stays below them | E | Nothing in the monitor. The contract still holds | Up to the number. In the tests, a patient thief took 98% of it without an alert |
+| A thief is quick: everything that is open goes in one block | E | Nothing: a monitor acts after it sees | What was open in that period. It saves what opens later |
+| Somebody cuts the line to the network | D | After five minutes without seeing it, the monitor says so by another way. It can use several nodes | Those five minutes |
+| A node leaves payments out | T | What was seen is compared with the sum that the contract keeps | A node that lies about both |
+| The SIEM is down, or slow | D | Stopping comes first. Alerts wait in order and are sent again | A thousand alerts are kept |
+| Somebody sends false alerts to the SIEM | S | Each alert can be signed with a shared secret (HMAC-SHA256, with the time in it) | A receiver that does not check |
+| The guardian has no ether to stop it | D | The order is signed all the same, and the alert has a link with which anybody can bring it | Somebody has to open it |
+| The key of the guardian leaks from the monitor | S | It can stop and nothing else | The agent is stopped. No money moves |
+| An agent, or somebody who fools it, causes false alarms on purpose | D | Only serious ones stop it, and only if you ask for that | Lost time |
+
 ### The page
 
 | Threat | | What stops it | What remains |
@@ -135,11 +149,15 @@ By [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-mode
 | --- | --- | --- | --- |
 | A change makes a policy costlier, and nobody notices | T | The Action signs it on real contracts, robs the account and fails above the limit | A policy outside the pattern of files, or a change to the workflow itself. Protect both with a review |
 | The file says one thing to people and another to the program | T | Keys that nobody knows, keys that are there twice, hidden characters and wrong checksums are refused | A payee that is simply the wrong one |
+| A pull request makes the comparison say that nothing changed | T | The policy before the change comes from GitHub and not from the files of the change. Too many files to list is an error, and so is an event where the change is not on disk | A change to the workflow itself |
+| The comment on the pull request calls people, or links somewhere | S | Every word from the change is shown as code | Nothing known |
+| Somebody writes a comment that looks like the one of the Action | S | Only a comment of a bot is updated, and the check fails or passes by itself | A reader who does not look at who wrote it |
 | A name in the file gives orders to GitHub, or writes markdown of its own | E | Names are one line, commands are switched off while text of the file is printed, and markdown is escaped | Nothing known |
 | The Action or the package changes under you | T | The Action runs the bundle that is in the repository, and every deployment checks that it is the one its source makes | Pin the Action to a commit, and build the command from source if you need to |
 
 ## What it does not do
 
+- **Notice everything.** The monitor is a second line. The number at the top never counts on it.
 - **Judge prices.** A supplier on the list who charges double is paid, up to the limit.
 - **Roll its windows.** Periods start at fixed moments, so an agent can spend one limit just before the end of a period and another just after. The number counts both.
 - **Share a limit.** Each policy counts for itself. Two agents with €100 each can spend €200.

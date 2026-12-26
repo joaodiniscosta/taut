@@ -46,6 +46,7 @@ export function readRules(raw = {}) {
   return out;
 }
 
+const COUNT = ["", "", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
 const median = (l) => { const s = [...l].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2n; };
 const hourIn = (time, zone) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", hourCycle: "h23" }).format(time * 1000));
 
@@ -65,7 +66,7 @@ export function review(payments, { permissions, labels, nameOf = (a) => a, rules
       const mark = (free * BigInt(Math.round(rules.emptied.share * 1000))) / 1000n;
       if (before < mark && s.amount >= mark && s.amount <= free) { // above that the owner approved it
         empties.push({ index: x.index, time: x.time }); const near = new Set(empties.filter((e) => x.time - e.time <= rules.emptied.minutes * 60).map((e) => e.index));
-        add("emptied", near.size >= rules.emptied.together ? "high" : "medium", near.size >= rules.emptied.together ? `${near.size} permissions were used up within ${rules.emptied.minutes} minutes: ${[...near].map((i) => labels[i]).join(", ")}.` : `“${label}” has paid ${euro(s.amount)} of the ${euro(free)} it can pay ${each} without you.`);
+        add("emptied", near.size >= rules.emptied.together ? "high" : "medium", near.size >= rules.emptied.together ? `${COUNT[near.size] ?? near.size} permissions were used up within ${rules.emptied.minutes} minutes: ${[...near].map((i) => labels[i]).join(", ")}.` : `“${label}” has paid ${euro(s.amount)} of the ${euro(free)} it can pay ${each} without you.`);
       }
     }
     if (rules.burst) {
