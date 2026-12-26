@@ -231,7 +231,7 @@ Together they are an induction. Each payment takes from the number at least what
 | Proofs | See above | 7 properties and 2 lemmas |
 | Mutation | One mistake at a time is put into the contracts, to see whether the Solidity tests notice | 78 of 78 noticed |
 | Static analysis | Slither 0.11.6, 102 detectors | 20 results, none exploitable |
-| App and tools | Contracts on two virtual machines, the calculation, the agents, whole sessions, the command, the MCP server with a real client, the monitor on a local network, the Action against a stand-in for GitHub | 270 tests |
+| App and tools | Contracts on two virtual machines, the calculation, the agents, whole sessions, the command, the MCP server with a real client, the monitor on a local network, the Action against a stand-in for GitHub | 273 tests |
 
 The first round of mutation testing, for 1.0, noticed 43 of 56 mistakes. One of those that got through removed the check of the function being called, which would have let the agent ask for an `approve`. The contract was right and the tests were not, so the missing ones were written. The first round for 1.1 noticed 77 of 78: nobody had tried a good signature with something more behind it.
 

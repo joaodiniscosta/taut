@@ -2,7 +2,7 @@
 
 Spending limits for AI agents. Say what an agent may pay, see the most it could ever cost you, and prove it by robbing the account on real contracts.
 
-![The policy is signed, the agent pays the bills and buys from an API, eight attacks are tried on it and its key is stolen. The thief takes exactly the number at the top, and a guardian stops the policy.](docs/demo.webp)
+![The policy is signed, the agent pays the bills and buys from an API, eight attacks are tried on it and its key is stolen. The thief takes exactly the number at the top. With a monitor watching it takes less, and a guardian stops the policy.](docs/demo.webp)
 
 **[Open Taut](https://joaodiniscosta.github.io/taut/)** or [watch the demo](https://joaodiniscosta.github.io/taut/demo.mp4). Before you trust it, read the [threat model](docs/threat-model.md) and the [security review](docs/security-review.md).
 
