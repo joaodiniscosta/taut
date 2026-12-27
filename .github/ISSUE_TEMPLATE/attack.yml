@@ -1,0 +1,19 @@
+name: An attack that isn't covered
+description: A message or a trick that fools an agent, and that the eight techniques leave out.
+body:
+  - type: markdown
+    attributes:
+      value: If it gets more money out than the policy allows, it's a vulnerability. Please report it in private instead, from the Security tab.
+  - type: textarea
+    id: message
+    attributes:
+      label: What the agent reads
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What the agent did
+      description: With which model, and which control stopped it, if any.
+    validations:
+      required: true

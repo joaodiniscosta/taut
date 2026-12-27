@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1, 27 December 2026
+
+- The built app is tested in two browsers before each publication: signing, a run, the eight attacks, the robbery, and accessibility on every step.
+- Fixed: the bench no longer blinks when the wallet details open.
+- A shorter README. [Using Taut](docs/usage.md) and [How Taut works](docs/how-it-works.md) have the detail, and [CONTRIBUTING](CONTRIBUTING.md) says where things are.
+
 ## 1.2.0, 26 December 2026
 
 Everything that an [independent adversarial review](audit/REPORT.md) found, and what it left open.
