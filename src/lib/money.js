@@ -1,6 +1,9 @@
 export const toMoney = (n) => BigInt(Math.round(Number(n) * 1e6));
 /** A number on its way to another one, never outside the two: a frame can carry a time from before the start. */
-export const onTheWay = (from, to, k) => { const t = Math.min(1, Math.max(0, k)); return t === 1 ? to : Math.round(from + (to - from) * (1 - (1 - t) ** 3)); };
+export const onTheWay = (from, to, k) => {
+  const t = Math.min(1, Math.max(0, k));
+  return t === 1 ? to : Math.round(from + (to - from) * (1 - (1 - t) ** 3));
+};
 export const fromMoney = (v) => Number(v) / 1e6;
 /** €1,250 or €12.50: cents only when there are any. */
 export const euro = (v) => {
@@ -14,8 +17,26 @@ export const PERIODS = [
   { id: "week", seconds: 7 * DAY, each: "a week" },
   { id: "month", seconds: 30 * DAY, each: "a month" },
 ];
-const UNITS = [["day", DAY], ["hour", 3600], ["minute", 60], ["second", 1]];
+const UNITS = [
+  ["day", DAY],
+  ["hour", 3600],
+  ["minute", 60],
+  ["second", 1],
+];
 /** A policy signed somewhere else can have any period. One that has no name here is said as it is: "in total" would hide that it comes back. */
-export const periodOf = (seconds) => PERIODS.find((p) => p.seconds === seconds) ?? (() => { const [name, size] = UNITS.find(([, n]) => seconds % n === 0); const n = seconds / size; return { id: "other", seconds, each: n === 1 ? `every ${name}` : `every ${n} ${name}s` }; })();
+export const periodOf = (seconds) =>
+  PERIODS.find((p) => p.seconds === seconds) ??
+  (() => {
+    const [name, size] = UNITS.find(([, n]) => seconds % n === 0);
+    const n = seconds / size;
+    return { id: "other", seconds, each: n === 1 ? `every ${name}` : `every ${n} ${name}s` };
+  })();
 export const dayOf = (time) => new Date(time * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
-export const momentOf = (time) => new Date(time * 1000).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+export const momentOf = (time) =>
+  new Date(time * 1000).toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });

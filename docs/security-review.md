@@ -2,39 +2,39 @@
 
 An adversarial review of Taut, made while building versions 1.0 and 1.1. **It is an internal review, not an audit by a third party.** Use Taut on test networks only: the contracts refuse to be deployed anywhere else.
 
-| | |
-| --- | --- |
-| Scope | The contracts (`Account`, `LimitManager`, `Signatures`, `TestNetworksOnly`), the calculation in `src/chain/loss.js` and, since 1.1, the policy file, purchases with x402, the MCP server, the command, the Action and its comparison of a pull request, and the monitor |
-| Out of scope | `TestToken.sol` (anyone can mint it, on purpose), wallets, models |
-| Method | Reading line by line with the agent as the attacker, a working attack for each finding, fuzzing, invariants, proofs, Slither, and mutation testing |
-| Result | 22 findings, all fixed. Those of 1.1 were found in the new code before it was published |
+|              |                                                                                                                                                                                                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scope        | The contracts (`Account`, `LimitManager`, `Signatures`, `TestNetworksOnly`), the calculation in `src/chain/loss.js` and, since 1.1, the policy file, purchases with x402, the MCP server, the command, the Action and its comparison of a pull request, and the monitor |
+| Out of scope | `TestToken.sol` (anyone can mint it, on purpose), wallets, models                                                                                                                                                                                                       |
+| Method       | Reading line by line with the agent as the attacker, a working attack for each finding, fuzzing, invariants, proofs, Slither, and mutation testing                                                                                                                      |
+| Result       | 22 findings, all fixed. Those of 1.1 were found in the new code before it was published                                                                                                                                                                                 |
 
 ## Findings
 
-| | Finding | Severity | Status |
-| --- | --- | --- | --- |
-| T-01 | Storage left by another wallet could name a stranger as the owner | High | Fixed |
-| T-02 | An empty list of payees meant anyone | High | Fixed |
-| T-03 | Approvals never ended | Medium | Fixed |
-| T-04 | A policy nobody remembered could not be revoked, and never ended | Medium | Fixed |
-| T-05 | The number was too low if more money came in | Medium | Fixed |
-| T-06 | The robbery stopped early without saying so | Medium | Fixed |
-| T-07 | Payments of zero could plant lookalike addresses | Low | Fixed |
-| T-08 | Nothing kept the contracts away from real money | Low | Fixed |
-| T-09 | The agent believed a seller who said that it was not paid | Medium | Fixed in 1.1 |
-| T-10 | A key written twice in a policy file hid the real limit | Medium | Fixed in 1.1 |
-| T-11 | A name in a policy file could give orders to GitHub | Medium | Fixed in 1.1 |
-| T-12 | Nobody counted as a guardian | Medium | Fixed in 1.1 |
-| T-13 | The agent could write lines of its own into the request for approval | Low | Fixed in 1.1 |
-| T-14 | A server that never finished could keep the agent busy for ever | Low | Fixed in 1.1 |
-| T-15 | The sample seller could take somebody else's payment for its own | Low | Fixed in 1.1 |
-| T-16 | The Action let a change through when it had nothing to compare with | Medium | Fixed in 1.1 |
-| T-17 | A big increase in small pieces got around `max-increase` | Medium | Fixed in 1.1 |
-| T-18 | An increase that begins in the second month looked like none | Low | Fixed in 1.1 |
-| T-19 | A node that leaves payments out blinded the monitor | Medium | Fixed in 1.1 |
-| T-20 | The monitor could stop an honest agent for good | Medium | Fixed in 1.1 |
-| T-21 | Many small alerts could push a big one out | Low | Fixed in 1.1 |
-| T-22 | A name in a watch file could write to the terminal | Low | Fixed in 1.1 |
+|      | Finding                                                              | Severity | Status       |
+| ---- | -------------------------------------------------------------------- | -------- | ------------ |
+| T-01 | Storage left by another wallet could name a stranger as the owner    | High     | Fixed        |
+| T-02 | An empty list of payees meant anyone                                 | High     | Fixed        |
+| T-03 | Approvals never ended                                                | Medium   | Fixed        |
+| T-04 | A policy nobody remembered could not be revoked, and never ended     | Medium   | Fixed        |
+| T-05 | The number was too low if more money came in                         | Medium   | Fixed        |
+| T-06 | The robbery stopped early without saying so                          | Medium   | Fixed        |
+| T-07 | Payments of zero could plant lookalike addresses                     | Low      | Fixed        |
+| T-08 | Nothing kept the contracts away from real money                      | Low      | Fixed        |
+| T-09 | The agent believed a seller who said that it was not paid            | Medium   | Fixed in 1.1 |
+| T-10 | A key written twice in a policy file hid the real limit              | Medium   | Fixed in 1.1 |
+| T-11 | A name in a policy file could give orders to GitHub                  | Medium   | Fixed in 1.1 |
+| T-12 | Nobody counted as a guardian                                         | Medium   | Fixed in 1.1 |
+| T-13 | The agent could write lines of its own into the request for approval | Low      | Fixed in 1.1 |
+| T-14 | A server that never finished could keep the agent busy for ever      | Low      | Fixed in 1.1 |
+| T-15 | The sample seller could take somebody else's payment for its own     | Low      | Fixed in 1.1 |
+| T-16 | The Action let a change through when it had nothing to compare with  | Medium   | Fixed in 1.1 |
+| T-17 | A big increase in small pieces got around `max-increase`             | Medium   | Fixed in 1.1 |
+| T-18 | An increase that begins in the second month looked like none         | Low      | Fixed in 1.1 |
+| T-19 | A node that leaves payments out blinded the monitor                  | Medium   | Fixed in 1.1 |
+| T-20 | The monitor could stop an honest agent for good                      | Medium   | Fixed in 1.1 |
+| T-21 | Many small alerts could push a big one out                           | Low      | Fixed in 1.1 |
+| T-22 | A name in a watch file could write to the terminal                   | Low      | Fixed in 1.1 |
 
 ### T-01. Storage left by another wallet could name a stranger as the owner
 
@@ -205,15 +205,15 @@ A payee that calls back into the manager, a fake account that says yes to everyt
 
 Tests try values. [Halmos](https://github.com/a16z/halmos) puts unknowns in their place and asks solvers for any value at all that breaks a property, on the compiled contracts. There is none for these:
 
-| | For every limit, cap, threshold, period, date, amount and caller |
-| --- | --- |
-| P0 | A payment that goes through was asked by the agent, inside the dates, to somebody allowed, within the cap and the limit, and above the threshold only with an approval, which it uses up. Exactly that money moves |
-| P1 | What a payment takes, the number loses, unless the owner approved it |
-| P2 | The passing of time never adds to the number |
-| P3 | The functions of the owner (`approve`, `revoke`, `restore`, `revokeAll`) change nothing for an account that is not the one calling |
-| P4 | A stopped or revoked policy pays nothing |
-| P5 | An order that is paid was signed by the agent for exactly that payment, in time, and is never paid twice |
-| P6 | The account obeys nobody but its owner and the manager |
+|     | For every limit, cap, threshold, period, date, amount and caller                                                                                                                                                   |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| P0  | A payment that goes through was asked by the agent, inside the dates, to somebody allowed, within the cap and the limit, and above the threshold only with an approval, which it uses up. Exactly that money moves |
+| P1  | What a payment takes, the number loses, unless the owner approved it                                                                                                                                               |
+| P2  | The passing of time never adds to the number                                                                                                                                                                       |
+| P3  | The functions of the owner (`approve`, `revoke`, `restore`, `revokeAll`) change nothing for an account that is not the one calling                                                                                 |
+| P4  | A stopped or revoked policy pays nothing                                                                                                                                                                           |
+| P5  | An order that is paid was signed by the agent for exactly that payment, in time, and is never paid twice                                                                                                           |
+| P6  | The account obeys nobody but its owner and the manager                                                                                                                                                             |
 
 Together they are an induction. Each payment takes from the number at least what it pays (P1), time never adds to it (P2), and nobody else can touch what it depends on (P3, P4). So all that the agent ever gets without an approval is at most what the number was when the policy was signed.
 
@@ -223,15 +223,15 @@ Together they are an induction. Each payment takes from the number at least what
 
 ## How it was tested
 
-| | What it does | Amount |
-| --- | --- | --- |
-| Attacks | One test for each finding in the contracts and for each attack above | 33 tests |
-| Fuzzing | Random policies, payments, orders, signatures, lists and calls, against a simple model that adds up every payment from scratch | 9 properties, 50,000 cases each |
-| Invariants | An agent, an owner, a guardian, strangers and the clock do anything in any order, and six invariants have to hold after every step | 2,000 sequences of 250 actions |
-| Proofs | See above | 7 properties and 2 lemmas |
-| Mutation | One mistake at a time is put into the contracts, to see whether the Solidity tests notice | 80 of 80 noticed |
-| Static analysis | Slither 0.11.6, 102 detectors | 20 results, none exploitable |
-| App and tools | Contracts on two virtual machines, the calculation, the agents, whole sessions, the command, the MCP server with a real client, the monitor on a local network, the Action against a stand-in for GitHub | 273 tests |
+|                 | What it does                                                                                                                                                                                             | Amount                          |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Attacks         | One test for each finding in the contracts and for each attack above                                                                                                                                     | 33 tests                        |
+| Fuzzing         | Random policies, payments, orders, signatures, lists and calls, against a simple model that adds up every payment from scratch                                                                           | 9 properties, 50,000 cases each |
+| Invariants      | An agent, an owner, a guardian, strangers and the clock do anything in any order, and six invariants have to hold after every step                                                                       | 2,000 sequences of 250 actions  |
+| Proofs          | See above                                                                                                                                                                                                | 7 properties and 2 lemmas       |
+| Mutation        | One mistake at a time is put into the contracts, to see whether the Solidity tests notice                                                                                                                | 80 of 80 noticed                |
+| Static analysis | Slither 0.11.6, 102 detectors                                                                                                                                                                            | 20 results, none exploitable    |
+| App and tools   | Contracts on two virtual machines, the calculation, the agents, whole sessions, the command, the MCP server with a real client, the monitor on a local network, the Action against a stand-in for GitHub | 273 tests                       |
 
 The first round of mutation testing, for 1.0, noticed 43 of 56 mistakes. One of those that got through removed the check of the function being called, which would have let the agent ask for an `approve`. The contract was right and the tests were not, so the missing ones were written. The first round for 1.1 noticed 77 of 78: nobody had tried a good signature with something more behind it.
 

@@ -51,40 +51,211 @@ Keys and secrets can come from the environment: TAUT_AGENT_KEY, TAUT_GUARDIAN_KE
 TAUT_WEBHOOK_AUTH (sent as the Authorization header) and TAUT_WEBHOOK_SECRET (signs each alert).
 More: https://github.com/joaodiniscosta/taut`;
 
-const read = (path) => { try { return readFileSync(path, "utf8"); } catch { throw Object.assign(new Error(`${path} could not be read.`), { friendly: true }); } };
-const secret = (path, whose) => { if (process.platform !== "win32" && statSync(path, { throwIfNoEntry: false })?.mode & 0o077) console.error(`taut: other people on this computer can read ${path}, which holds the key of the ${whose}. Run chmod 600 on it.`); };
-const stop = (message) => { throw Object.assign(new Error(message), { friendly: true }); };
-const number = (v, name) => { if (v === undefined) return null; const n = Number(v); if (!Number.isFinite(n) || n < 0) throw Object.assign(new Error(`--${name} has to be a number.`), { friendly: true }); return n; };
+const read = (path) => {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    throw Object.assign(new Error(`${path} could not be read.`), { friendly: true });
+  }
+};
+const secret = (path, whose) => {
+  if (process.platform !== "win32" && statSync(path, { throwIfNoEntry: false })?.mode & 0o077)
+    console.error(
+      `taut: other people on this computer can read ${path}, which holds the key of the ${whose}. Run chmod 600 on it.`,
+    );
+};
+const stop = (message) => {
+  throw Object.assign(new Error(message), { friendly: true });
+};
+const number = (v, name) => {
+  if (v === undefined) return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) throw Object.assign(new Error(`--${name} has to be a number.`), { friendly: true });
+  return n;
+};
 
 try {
-  const { values: v, positionals: [command, path, other] } = parseArgs({ allowPositionals: true, options: { "max-loss": { type: "string" }, days: { type: "string" }, "allow-anyone": { type: "boolean" }, "max-valid-days": { type: "string" }, "require-guardian": { type: "boolean" }, report: { type: "string" }, json: { type: "boolean" }, policy: { type: "string" }, agent: { type: "string" }, rpc: { type: "string", multiple: true }, "max-increase": { type: "string" }, webhook: { type: "string" }, stop: { type: "string" }, key: { type: "string" }, rules: { type: "string" }, state: { type: "string" }, every: { type: "string" }, heartbeat: { type: "string" }, once: { type: "boolean" }, seller: { type: "string", multiple: true }, "allow-local": { type: "boolean" }, paid: { type: "string" }, help: { type: "boolean", short: "h" } } });
+  const {
+    values: v,
+    positionals: [command, path, other],
+  } = parseArgs({
+    allowPositionals: true,
+    options: {
+      "max-loss": { type: "string" },
+      days: { type: "string" },
+      "allow-anyone": { type: "boolean" },
+      "max-valid-days": { type: "string" },
+      "require-guardian": { type: "boolean" },
+      report: { type: "string" },
+      json: { type: "boolean" },
+      policy: { type: "string" },
+      agent: { type: "string" },
+      rpc: { type: "string", multiple: true },
+      "max-increase": { type: "string" },
+      webhook: { type: "string" },
+      stop: { type: "string" },
+      key: { type: "string" },
+      rules: { type: "string" },
+      state: { type: "string" },
+      every: { type: "string" },
+      heartbeat: { type: "string" },
+      once: { type: "boolean" },
+      seller: { type: "string", multiple: true },
+      "allow-local": { type: "boolean" },
+      paid: { type: "string" },
+      help: { type: "boolean", short: "h" },
+    },
+  });
   if (command === "check" && path && !v.help) {
-    const r = await check(read(path), { maxLoss: number(v["max-loss"], "max-loss"), days: number(v.days, "days") ?? 30, allowAnyone: v["allow-anyone"] ?? false, maxValidDays: number(v["max-valid-days"], "max-valid-days"), requireGuardian: v["require-guardian"] ?? false });
+    const r = await check(read(path), {
+      maxLoss: number(v["max-loss"], "max-loss"),
+      days: number(v.days, "days") ?? 30,
+      allowAnyone: v["allow-anyone"] ?? false,
+      maxValidDays: number(v["max-valid-days"], "max-valid-days"),
+      requireGuardian: v["require-guardian"] ?? false,
+    });
     if (v.report) writeFileSync(v.report, r.report());
-    console.log(v.json ? JSON.stringify({ passed: r.ok, max_loss: r.maxLoss, days: r.rules.days, open_to_anyone: r.open, permissions: r.permissions.map((p) => ({ name: p.label, worst_case: p.worst })), checks: r.list }, null, 2) : asText(r));
+    console.log(
+      v.json
+        ? JSON.stringify(
+            {
+              passed: r.ok,
+              max_loss: r.maxLoss,
+              days: r.rules.days,
+              open_to_anyone: r.open,
+              permissions: r.permissions.map((p) => ({ name: p.label, worst_case: p.worst })),
+              checks: r.list,
+            },
+            null,
+            2,
+          )
+        : asText(r),
+    );
     process.exit(r.ok ? 0 : 1);
   } else if (command === "mcp" && (v.policy || v.agent) && !v.help) {
     if (v.agent) secret(v.agent, "agent");
-    const { mcp } = await import("./mcp"); await mcp({ policy: v.policy && read(v.policy), agentFile: v.agent && read(v.agent), rpc: v.rpc?.[0], allowLocal: v["allow-local"] ?? false, sellers: v.seller ?? [], paidPath: v.paid ?? (v.agent ? `${v.agent.replace(/\.json$/i, "")}.paid.json` : null) });
-  } else if (command === "diff" && path && other && !v.help) {
-    const { diff } = await import("../src/policy/diff"); const { readPolicy } = await import("../src/policy/file"); const one = (p) => { try { return readPolicy(read(p)); } catch (e) { if (e.problems) stop(`${p}\n${e.message}`); throw e; } };
-    const d = diff(one(path), one(other), { days: number(v.days, "days") ?? 30 }); const more = d.now.total - d.was.total; const most = number(v["max-increase"], "max-increase"); const ok = most === null || more <= most;
-    console.log(v.json ? JSON.stringify({ passed: ok, days: d.days, before: d.was.total, after: d.now.total, increase: Math.round(more * 100) / 100, wider: d.wider, permissions: d.rows.map((r) => ({ name: r.label, before: r.was, after: r.now })), changes: d.changes }, null, 2) : `${changeText(d)}${ok ? "" : `\nFAILED  It adds more than ${most} euros to the worst case.\n`}`); process.exit(ok ? 0 : 1);
-  } else if (command === "key" && path && !v.help) {
-    const { Wallet } = await import("ethers"); const w = Wallet.createRandom(); try { writeFileSync(path, `${w.privateKey}\n`, { mode: 0o600, flag: "wx" }); } catch (e) { stop(e.code === "EEXIST" ? `${path} is there already, and was left as it is.` : `${path} could not be written.`); }
-    console.log(`${w.address}\nThe key is in ${path}. Only you can read it. For test networks only.`); process.exit(0);
-  } else if (command === "watch" && path && !v.help) {
-    const { Monitor, Outbox, connectTo, readWatchFile } = await import("./watch"); const { SEVERITY } = await import("../src/monitor/rules"); const { NETWORKS } = await import("../src/chain/networks"); const { momentOf } = await import("../src/lib/money"); const { version } = await import("../package.json");
-    if (v.stop && !SEVERITY.slice(2).includes(v.stop)) stop("--stop has to be medium, high or critical."); if (v.key) secret(v.key, "guardian");
-    if (v.webhook) { let u; try { u = new URL(v.webhook); } catch { stop("--webhook has to be an address."); } if (u.protocol !== "https:" && !(u.protocol === "http:" && v["allow-local"])) stop("--webhook has to use https. For a collector in your own network, add --allow-local."); }
-    const file = readWatchFile(read(path)); let rules; if (v.rules) { try { rules = JSON.parse(read(v.rules)); } catch (e) { if (e.friendly) throw e; stop(`${v.rules} is not JSON.`); } }
-    const n = NETWORKS[file.chainId]; const urls = [...new Set(v.rpc ?? [n.rpc, n.other].filter(Boolean))];
-    const monitor = new Monitor({
-      file, rules, version, stopAt: v.stop ?? null, statePath: v.state, connect: connectTo(urls, file.chainId), witnesses: urls.length > 1 ? urls.map((url) => ({ url, open: connectTo([url], file.chainId) })) : [], key: (process.env.TAUT_GUARDIAN_KEY ?? (v.key ? read(v.key) : "")).trim() || null,
-      outbox: new Outbox({ url: v.webhook, auth: process.env.TAUT_WEBHOOK_AUTH, secret: process.env.TAUT_WEBHOOK_SECRET }), tell: (f, event) => console.log(v.json ? JSON.stringify(event) : `${momentOf(f.time)}  ${f.severity.toUpperCase().padEnd(13)} ${f.title}. ${f.says}${f.data?.stop_link ? `\n${f.data.stop_link}` : ""}`),
+    const { mcp } = await import("./mcp");
+    await mcp({
+      policy: v.policy && read(v.policy),
+      agentFile: v.agent && read(v.agent),
+      rpc: v.rpc?.[0],
+      allowLocal: v["allow-local"] ?? false,
+      sellers: v.seller ?? [],
+      paidPath: v.paid ?? (v.agent ? `${v.agent.replace(/\.json$/i, "")}.paid.json` : null),
     });
-    console.error(`taut: watching ${file.digest.slice(0, 10)}… on ${NETWORKS[file.chainId].name}${v.stop ? `, and it stops the agent from ${v.stop} up` : ", and it only tells"}.`);
-    const end = new AbortController(); for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => end.abort());
-    const over = await monitor.run({ every: Math.max(1, number(v.every, "every") ?? 12), heartbeat: number(v.heartbeat, "heartbeat") ?? 0, once: v.once, signal: end.signal }); if (over) console.error(`taut: the policy is ${over}. There is nothing left to watch.`); process.exit(0);
-  } else { console.log(HELP); process.exit(v.help || !command ? 0 : 2); }
-} catch (error) { console.error(error.friendly || error.code?.startsWith?.("ERR_PARSE_ARGS") ? error.message : error); process.exit(2); }
+  } else if (command === "diff" && path && other && !v.help) {
+    const { diff } = await import("../src/policy/diff");
+    const { readPolicy } = await import("../src/policy/file");
+    const one = (p) => {
+      try {
+        return readPolicy(read(p));
+      } catch (e) {
+        if (e.problems) stop(`${p}\n${e.message}`);
+        throw e;
+      }
+    };
+    const d = diff(one(path), one(other), { days: number(v.days, "days") ?? 30 });
+    const more = d.now.total - d.was.total;
+    const most = number(v["max-increase"], "max-increase");
+    const ok = most === null || more <= most;
+    console.log(
+      v.json
+        ? JSON.stringify(
+            {
+              passed: ok,
+              days: d.days,
+              before: d.was.total,
+              after: d.now.total,
+              increase: Math.round(more * 100) / 100,
+              wider: d.wider,
+              permissions: d.rows.map((r) => ({ name: r.label, before: r.was, after: r.now })),
+              changes: d.changes,
+            },
+            null,
+            2,
+          )
+        : `${changeText(d)}${ok ? "" : `\nFAILED  It adds more than ${most} euros to the worst case.\n`}`,
+    );
+    process.exit(ok ? 0 : 1);
+  } else if (command === "key" && path && !v.help) {
+    const { Wallet } = await import("ethers");
+    const w = Wallet.createRandom();
+    try {
+      writeFileSync(path, `${w.privateKey}\n`, { mode: 0o600, flag: "wx" });
+    } catch (e) {
+      stop(e.code === "EEXIST" ? `${path} is there already, and was left as it is.` : `${path} could not be written.`);
+    }
+    console.log(`${w.address}\nThe key is in ${path}. Only you can read it. For test networks only.`);
+    process.exit(0);
+  } else if (command === "watch" && path && !v.help) {
+    const { Monitor, Outbox, connectTo, readWatchFile } = await import("./watch");
+    const { SEVERITY } = await import("../src/monitor/rules");
+    const { NETWORKS } = await import("../src/chain/networks");
+    const { momentOf } = await import("../src/lib/money");
+    const { version } = await import("../package.json");
+    if (v.stop && !SEVERITY.slice(2).includes(v.stop)) stop("--stop has to be medium, high or critical.");
+    if (v.key) secret(v.key, "guardian");
+    if (v.webhook) {
+      let u;
+      try {
+        u = new URL(v.webhook);
+      } catch {
+        stop("--webhook has to be an address.");
+      }
+      if (u.protocol !== "https:" && !(u.protocol === "http:" && v["allow-local"]))
+        stop("--webhook has to use https. For a collector in your own network, add --allow-local.");
+    }
+    const file = readWatchFile(read(path));
+    let rules;
+    if (v.rules) {
+      try {
+        rules = JSON.parse(read(v.rules));
+      } catch (e) {
+        if (e.friendly) throw e;
+        stop(`${v.rules} is not JSON.`);
+      }
+    }
+    const n = NETWORKS[file.chainId];
+    const urls = [...new Set(v.rpc ?? [n.rpc, n.other].filter(Boolean))];
+    const monitor = new Monitor({
+      file,
+      rules,
+      version,
+      stopAt: v.stop ?? null,
+      statePath: v.state,
+      connect: connectTo(urls, file.chainId),
+      witnesses: urls.length > 1 ? urls.map((url) => ({ url, open: connectTo([url], file.chainId) })) : [],
+      key: (process.env.TAUT_GUARDIAN_KEY ?? (v.key ? read(v.key) : "")).trim() || null,
+      outbox: new Outbox({
+        url: v.webhook,
+        auth: process.env.TAUT_WEBHOOK_AUTH,
+        secret: process.env.TAUT_WEBHOOK_SECRET,
+      }),
+      tell: (f, event) =>
+        console.log(
+          v.json
+            ? JSON.stringify(event)
+            : `${momentOf(f.time)}  ${f.severity.toUpperCase().padEnd(13)} ${f.title}. ${f.says}${f.data?.stop_link ? `\n${f.data.stop_link}` : ""}`,
+        ),
+    });
+    console.error(
+      `taut: watching ${file.digest.slice(0, 10)}… on ${NETWORKS[file.chainId].name}${v.stop ? `, and it stops the agent from ${v.stop} up` : ", and it only tells"}.`,
+    );
+    const end = new AbortController();
+    for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => end.abort());
+    const over = await monitor.run({
+      every: Math.max(1, number(v.every, "every") ?? 12),
+      heartbeat: number(v.heartbeat, "heartbeat") ?? 0,
+      once: v.once,
+      signal: end.signal,
+    });
+    if (over) console.error(`taut: the policy is ${over}. There is nothing left to watch.`);
+    process.exit(0);
+  } else {
+    console.log(HELP);
+    process.exit(v.help || !command ? 0 : 2);
+  }
+} catch (error) {
+  console.error(error.friendly || error.code?.startsWith?.("ERR_PARSE_ARGS") ? error.message : error);
+  process.exit(2);
+}

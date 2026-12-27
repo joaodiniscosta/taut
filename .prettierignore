@@ -1,0 +1,17 @@
+dist
+public
+out
+cache
+docs/figures
+playwright-report
+test-results
+
+# Built from other files.
+action/dist
+src/chain/contracts.json
+
+# Results, and what they came from. Touching the messages or the lists starts the whole benchmark again.
+src/data
+docs/benchmark.md
+benchmark/cases.js
+benchmark/*.json

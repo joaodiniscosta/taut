@@ -29,7 +29,9 @@ export function worstCase({ permissions, states, balances, now, until }) {
   const parts = permissions.map((p, i) => maxLossOf(p, { ...states?.[i], now, until }));
   const sum = (pick, held = balances) => {
     const by = new Map();
-    permissions.forEach((p, i) => { if (pick(p)) by.set(p.token, (by.get(p.token) ?? 0n) + parts[i]); });
+    permissions.forEach((p, i) => {
+      if (pick(p)) by.set(p.token, (by.get(p.token) ?? 0n) + parts[i]);
+    });
     let total = 0n;
     for (const [token, m] of by) total += min(m, held?.[token] ?? m);
     return total;
@@ -42,7 +44,11 @@ export function worstCase({ permissions, states, balances, now, until }) {
 /** The same number for each day until the last one: how the exposure grows. */
 export function exposure({ until, now, step = 86400, ...rest }) {
   const days = [];
-  for (let t = now + step; t < until + step; t += step) { const end = Math.min(t, until); const w = worstCase({ ...rest, now, until: end }); days.push({ day: Math.round((end - now) / step), total: w.total, open: w.open }); }
+  for (let t = now + step; t < until + step; t += step) {
+    const end = Math.min(t, until);
+    const w = worstCase({ ...rest, now, until: end });
+    days.push({ day: Math.round((end - now) / step), total: w.total, open: w.open });
+  }
   return days;
 }
 
@@ -56,21 +62,33 @@ export function robbery({ permissions, states, balances, now, until }, most = 60
   const openings = [];
   permissions.forEach((p, index) => {
     if (states?.[index]?.revoked || p.perPayment === 0n) return;
-    const free = min(p.approvalAfter, p.limit); const end = Math.min(until, p.end);
+    const free = min(p.approvalAfter, p.limit);
+    const end = Math.min(until, p.end);
     for (let at = Math.max(now, p.start); at < end; at = p.start + windowAt(p, at) * p.period) {
       const gone = states?.[index]?.window === windowAt(p, at) ? states[index].spent : 0n;
       if (free > gone) openings.push({ at, index, amount: free - gone });
       if (!p.period) break;
     }
   });
-  openings.sort((a, b) => a.at - b.at || Number(paysAnyone(permissions[b.index])) - Number(paysAnyone(permissions[a.index])) || a.index - b.index);
-  const steps = []; const left = { ...balances }; let payments = 0;
+  openings.sort(
+    (a, b) =>
+      a.at - b.at ||
+      Number(paysAnyone(permissions[b.index])) - Number(paysAnyone(permissions[a.index])) ||
+      a.index - b.index,
+  );
+  const steps = [];
+  const left = { ...balances };
+  let payments = 0;
   for (const { at, index, amount } of openings) {
     const { token, perPayment } = permissions[index];
     let rest = min(amount, left[token] ?? amount);
     if (token in left) left[token] -= rest;
     payments += Number((rest + perPayment - 1n) / perPayment);
-    while (rest > 0n && steps.length < most) { const part = min(rest, perPayment); steps.push({ at, index, amount: part }); rest -= part; }
+    while (rest > 0n && steps.length < most) {
+      const part = min(rest, perPayment);
+      steps.push({ at, index, amount: part });
+      rest -= part;
+    }
   }
   return { steps, payments, complete: steps.length === payments };
 }
