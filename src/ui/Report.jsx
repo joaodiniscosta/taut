@@ -31,8 +31,10 @@ export function Report({ session, state }) {
   const f = useMemo(() => findings(session), [session, state]); // eslint-disable-line react-hooks/exhaustive-deps
   const html = useMemo(
     () => toHtml(f, session.curve(), (state.robbery?.watched ? state.robbery.plain : state.robbery)?.series, face),
+    // The findings are new each time that the session or the state is.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [f, face],
-  ); // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const name = `${NAME.toLowerCase()}-${f.policy.digest.slice(2, 10)}`;
   const lacks = [!f.robbery && "the robbery", f.attacks.tried < 8 && "all eight attacks"].filter(Boolean);
   return (

@@ -56,8 +56,10 @@ export function Bench({ session, state, stage }) {
         revoked: Boolean(usage[i]?.revoked || usage[i]?.expired),
         open: p.anyone,
       })),
+    // What was used changes with the clock and with each payment, which the state says.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [permissions, robbery, state.live, state.now, live],
-  ); // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const latest = useRef({});
   latest.current = { rows, count: permissions.length };
 
@@ -210,7 +212,8 @@ export function Bench({ session, state, stage }) {
   }, [permissions.length, stage]);
 
   return (
-    <div
+    <section
+      aria-label="The bench"
       className={`rig${flat ? " is-flat" : ""}${ready || flat ? " ready" : ""}`}
       ref={box}
       style={{ "--n": Math.max(1, permissions.length) }}
@@ -289,6 +292,6 @@ export function Bench({ session, state, stage }) {
           );
         })}
       </ol>
-    </div>
+    </section>
   );
 }

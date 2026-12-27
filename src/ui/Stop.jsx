@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { NETWORKS } from "../chain/networks";
 import { dayOf, euro, periodOf } from "../lib/money";
 import { linkOf, readLink } from "../lib/stop-link";
@@ -14,6 +14,7 @@ export function Stop({ request, onClose }) {
   const [order, setOrder] = useState(request.signature ? linkOf(request) : null);
   const [done, setDone] = useState(null);
   const [mine, setMine] = useState(null);
+  const opened = useCallback((over) => setMine({ over }), []);
   if (request.broken)
     return (
       <Dialog title="This link is broken" onClose={onClose}>
@@ -129,7 +130,7 @@ export function Stop({ request, onClose }) {
             {problem}
           </p>
         )}
-        {!done && <Owner request={request} onOpen={(over) => setMine({ over })} />}
+        {!done && <Owner request={request} onOpen={opened} />}
       </div>
     </Dialog>
   );

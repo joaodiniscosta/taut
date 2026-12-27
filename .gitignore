@@ -10,3 +10,5 @@ __pycache__/
 out/
 cache/
 benchmark-result.json
+playwright-report/
+test-results/

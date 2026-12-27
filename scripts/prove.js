@@ -17,8 +17,8 @@ const prove = (cwd, only = "check_", more = []) => {
     { cwd, env, encoding: "utf8", maxBuffer: 1 << 28 },
   );
   if (error) throw new Error("Halmos is not installed: pip install halmos");
-  // eslint-disable-next-line no-control-regex
   const lines = `${stdout}\n${stderr}`
+    // eslint-disable-next-line no-control-regex
     .replace(/\x1b\[\d+m/g, "")
     .split("\n")
     .map((l) => /^\[(\w+)\] (check_\w+).*paths: (\d+), time: ([\d.]+)s/.exec(l))

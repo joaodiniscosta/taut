@@ -34,7 +34,7 @@ export function Owner({ request, onOpen }) {
   const over = seen?.over;
   useEffect(() => {
     if (seen) onOpen(Boolean(over));
-  }, [seen, over]);
+  }, [seen, over, onOpen]);
   const change = (what, act, says) =>
     run(
       what,
