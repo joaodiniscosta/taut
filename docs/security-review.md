@@ -166,7 +166,7 @@ The limit was on each policy. A change that adds €900 to each of ten policies 
 
 The monitor reads the payments from the logs that a node gives. A node that is behind, or that belongs to a thief, can leave some of them out and answer everything else correctly.
 
-**Fix.** The contract keeps the sum of each period. The monitor compares it with what it saw, and a gap that is still there on the next look is an alarm. Since 1.2 it asks two nodes and compares them.
+**Fix.** The contract keeps the sum of each period. The monitor compares it with what it saw, and a gap that is still there on the next look is an alarm. Since 1.2 it asks two nodes and compares them. The [second independent review](../audit/REPORT-2.md) found that this did not see what was hidden just before the end of a period, nor a node that stands still. Both are fixed.
 **Test.** `a node that leaves payments out is found out`
 
 ### T-20. The monitor could stop an honest agent for good
@@ -223,15 +223,15 @@ Together they are an induction. Each payment takes from the number at least what
 
 ## How it was tested
 
-|                 | What it does                                                                                                                                                                                             | Amount                          |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| Attacks         | One test for each finding in the contracts and for each attack above                                                                                                                                     | 33 tests                        |
-| Fuzzing         | Random policies, payments, orders, signatures, lists and calls, against a simple model that adds up every payment from scratch                                                                           | 9 properties, 50,000 cases each |
-| Invariants      | An agent, an owner, a guardian, strangers and the clock do anything in any order, and six invariants have to hold after every step                                                                       | 2,000 sequences of 250 actions  |
-| Proofs          | See above                                                                                                                                                                                                | 7 properties and 2 lemmas       |
-| Mutation        | One mistake at a time is put into the contracts, to see whether the Solidity tests notice                                                                                                                | 80 of 80 noticed                |
-| Static analysis | Slither 0.11.6, 102 detectors                                                                                                                                                                            | 20 results, none exploitable    |
-| App and tools   | Contracts on two virtual machines, the calculation, the agents, whole sessions, the command, the MCP server with a real client, the monitor on a local network, the Action against a stand-in for GitHub | 273 tests                       |
+|                 | What it does                                                                                                                                                                                             | Amount                           |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Attacks         | One test for each finding in the contracts and for each attack above                                                                                                                                     | 33 tests                         |
+| Fuzzing         | Random policies, payments, orders, signatures, lists and calls, against a simple model that adds up every payment from scratch                                                                           | 10 properties, 50,000 cases each |
+| Invariants      | An agent, an owner, a guardian, strangers and the clock do anything in any order, and eight invariants have to hold after every step                                                                     | 2,000 sequences of 250 actions   |
+| Proofs          | See above                                                                                                                                                                                                | 7 properties and 2 lemmas        |
+| Mutation        | One mistake at a time is put into the contracts, to see whether the Solidity tests notice                                                                                                                | 80 of 80 noticed                 |
+| Static analysis | Slither 0.11.6, 102 detectors                                                                                                                                                                            | 20 results, none exploitable     |
+| App and tools   | Contracts on two virtual machines, the calculation, the agents, whole sessions, the command, the MCP server with a real client, the monitor on a local network, the Action against a stand-in for GitHub | 383 tests                        |
 
 The first round of mutation testing, for 1.0, noticed 43 of 56 mistakes. One of those that got through removed the check of the function being called, which would have let the agent ask for an `approve`. The contract was right and the tests were not, so the missing ones were written. The first round for 1.1 noticed 77 of 78: nobody had tried a good signature with something more behind it.
 
@@ -249,7 +249,7 @@ What Slither reported, and why it stays:
 ```sh
 npm run test:contracts                       # attacks, fuzzing and invariants, a minute
 FOUNDRY_PROFILE=long npm run test:contracts  # the long run of the table, about half an hour
-npm run test:mutants                         # the 78 mistakes, about half an hour
+npm run test:mutants                         # the 80 mistakes, about half an hour
 npm test                                     # the app and the tools
 
 pip install halmos
