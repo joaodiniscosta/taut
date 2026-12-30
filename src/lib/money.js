@@ -5,10 +5,10 @@ export const onTheWay = (from, to, k) => {
   return t === 1 ? to : Math.round(from + (to - from) * (1 - (1 - t) ** 3));
 };
 export const fromMoney = (v) => Number(v) / 1e6;
-/** €1,250 or €12.50: cents only when there are any. */
+/** €1,250 or €12.50: cents only when there are any, and what is under a cent too. The token has six decimals. */
 export const euro = (v) => {
   const n = typeof v === "bigint" ? fromMoney(v) : Number(v);
-  return `€${n.toLocaleString("en-GB", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+  return `€${n.toLocaleString("en-GB", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 6 })}`;
 };
 const DAY = 86400;
 export const PERIODS = [

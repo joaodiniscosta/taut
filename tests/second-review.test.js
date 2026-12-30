@@ -16,9 +16,11 @@ import { abis, signGrant } from "../src/chain/grant";
 import { rpcChain } from "../src/chain/rpc";
 import { ownerWith } from "../src/chain/stop";
 import { walletChain } from "../src/chain/wallet";
-import { toMoney } from "../src/lib/money";
+import { euro, toMoney } from "../src/lib/money";
 import { signerOf } from "../src/lib/stop-link";
 import { typedMoney } from "../src/lib/typed";
+import { diff } from "../src/policy/diff";
+import { readPolicy } from "../src/policy/file";
 import { Session } from "../src/session";
 
 const DAY = 86400;
@@ -371,4 +373,21 @@ test("J-08. A key pressed for something else does not approve a payment", () => 
   const buttons = [...html.matchAll(/<button[^>]*>[^<]*/g)].map((m) => m[0]);
   expect(buttons.find((b) => b.includes("Approve"))).not.toMatch(/autofocus/i);
   expect(buttons.find((b) => b.includes("Decline"))).toMatch(/autofocus/i);
+});
+
+test("J-10. An amount under a cent is shown as it is, and not as nothing or as a cent", () => {
+  expect([euro(4000n), euro(0.005), euro(1n), euro(5_005_000n)]).toEqual(["€0.004", "€0.005", "€0.000001", "€5.005"]);
+  expect([euro(2400), euro(12.5), euro(0.1 + 0.2), euro(0n)]).toEqual(["€2,400", "€12.50", "€0.30", "€0"]);
+  // Four times the limit has to look like more, in the comment that a reviewer reads.
+  const policy = (limit) =>
+    readPolicy(
+      JSON.stringify({
+        taut: 1,
+        name: "Data",
+        valid_days: 90,
+        permissions: [{ name: "Data", pays: ["meteo-feed.test"], limit, every: "day" }],
+      }),
+    );
+  const text = JSON.stringify(diff(policy(0.001), policy(0.004)), (_, v) => (typeof v === "bigint" ? `${v}` : v));
+  expect(text).toMatch(/from €0\.001 a day to €0\.004 a day/);
 });
