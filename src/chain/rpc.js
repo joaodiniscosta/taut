@@ -3,6 +3,7 @@
 // what the policy says.
 import { FetchRequest, JsonRpcProvider } from "ethers";
 import { NETWORKS } from "./networks";
+import { receiptOf } from "./receipt";
 
 export async function rpcChain(url, expected, { timeout = 30_000 } = {}) {
   const request = new FetchRequest(url);
@@ -52,13 +53,7 @@ export async function rpcChain(url, expected, { timeout = 30_000 } = {}) {
       const response = await who
         .connect(provider)
         .sendTransaction({ to, data, value, ...(gas ? { gasLimit: gas } : {}) });
-      let r;
-      try {
-        r = await response.wait(1, 180_000);
-      } catch (e) {
-        if (!e.receipt) throw e;
-        r = e.receipt;
-      }
+      const r = await receiptOf(response, 1, 180_000);
       return {
         hash: r.hash,
         nonce: response.nonce,
