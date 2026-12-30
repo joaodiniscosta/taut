@@ -337,15 +337,16 @@ export class Monitor {
     const deployment = new Deployment(chain, null, { manager: this.file.manager, account: grant.account });
     const states = await deployment.statesOf({ grant, digest: this.file.digest });
     const gaps = grant.permissions.flatMap((p, i) => {
-      const w = windowAt(p, now);
-      if (states[i].window !== w) return [];
+      // The last period in which something was paid, even if it is over: what was hidden just before its end counts too.
+      const w = states[i].window;
+      if (!w || w < this.watcher.lastWindow(i)) return []; // a node that is a little behind
       const seen = this.watcher.spentIn(i, w);
       return states[i].spent > seen
         ? [
             {
               i,
               w,
-              says: `“${labels[i]}” spent ${euro(states[i].spent)} in this period, and the network only showed ${euro(seen)} of it.`,
+              says: `“${labels[i]}” spent ${euro(states[i].spent)} in ${w === windowAt(p, now) ? "this period" : "a period that is over"}, and the network only showed ${euro(seen)} of it.`,
             },
           ]
         : [];
