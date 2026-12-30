@@ -149,6 +149,7 @@ export class Monitor {
     statePath,
     page = PAGE,
     blindAfter = 300,
+    staleAfter = file.chainId === 31337 ? Infinity : 300, // a local network only makes a block when something happens
     delay = 1,
     clock = () => Math.floor(Date.now() / 1000),
   }) {
@@ -166,6 +167,7 @@ export class Monitor {
       statePath,
       page,
       blindAfter,
+      staleAfter,
       delay,
       clock,
       rules: readRules(rules ?? {}),
@@ -286,6 +288,14 @@ export class Monitor {
       (await deployment.read("LimitManager", manager, "epochs", [grant.account])) !== grant.epoch
     );
   }
+  /** A node that stands still answers everything, and nothing that it says is news. It counts as one that does not answer. */
+  async #fresh(chain) {
+    const late = this.clock() - (await chain.now());
+    if (late >= this.staleAfter)
+      throw friendly(
+        `The node is ${Math.round(late / 60)} minutes behind, or the clock of this computer is ahead. Try another node with --rpc.`,
+      );
+  }
   #rest() {
     return this.others.filter((o) => o.url !== this.chain?.url);
   }
@@ -296,6 +306,7 @@ export class Monitor {
       this.#rest().map(async (o) => {
         try {
           o.chain ??= await o.open();
+          await this.#fresh(o.chain);
           const says = await ask(o.chain, o);
           o.seen = this.clock();
           out.push({ o, says });
@@ -357,6 +368,7 @@ export class Monitor {
   /** One look at the chain. Answers with what is new. */
   async look() {
     this.chain ??= await this.connect();
+    await this.#fresh(this.chain);
     const fresh = [];
     const add = (f) => {
       if (this.#tell(f)) fresh.push(f);
