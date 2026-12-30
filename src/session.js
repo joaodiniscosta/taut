@@ -473,7 +473,7 @@ export class Session {
       if (
         this.policy &&
         !this.state.closed &&
-        !(await this.#takesAway("The policy from before", () => this.deployment.revokeAll(), {
+        !(await this.#changes("The policy from before", () => this.deployment.revokeAll(), {
           actor: "Owner",
           action: "Revoked every earlier policy",
         }))
@@ -575,23 +575,28 @@ export class Session {
     return receipt;
   }
 
-  /** The owner takes a right away. A network can refuse that, or the wallet can, and then nobody may think that it is done. */
-  async #takesAway(what, work, entry) {
-    let why = "The network refused it, and the agent can still pay. Try again.";
+  /** The owner or the guardian changes what the agent can do. A network can refuse that, or the wallet can, and then nobody may think that it is done. */
+  async #changes(what, work, entry, done = "revoked", still = "The agent can still pay.") {
+    let why = "The network refused it.";
     try {
-      if (this.#note(await work(), entry).ok) return true;
+      const r = this.#note(await work(), entry);
+      if (r.ok) return true;
+      if (r.reason?.name === "NotTheGuardian") why = explain(r.reason);
     } catch (error) {
-      if (error.friendly) why = `${error.message} The agent can still pay.`;
-      else console.error(error);
+      if (error.friendly) why = error.message;
+      else {
+        why = "The network did not answer as it should.";
+        console.error(error);
+      }
     }
-    this.set({ problem: `${what} was not revoked. ${why}` });
+    this.set({ problem: `${what} was not ${done}. ${why} ${still} Try again.` });
     return false;
   }
   /** Revokes or restores one permission. It works in the middle of anything: that is the point of it. */
   async revoke(i) {
     if (!this.current || this.state.live[i]?.revoked) return;
     const { label } = this.state.permissions[i];
-    const done = await this.#takesAway(`“${label}”`, () => this.deployment.revoke(this.policy, i), {
+    const done = await this.#changes(`“${label}”`, () => this.deployment.revoke(this.policy, i), {
       actor: "Owner",
       action: "Revoked",
       permission: label,
@@ -622,7 +627,7 @@ export class Session {
     if (!this.state.signed || this.state.closed) return;
     this.stop();
     if (
-      await this.#takesAway("The policy", () => this.deployment.revokeAll(), {
+      await this.#changes("The policy", () => this.deployment.revokeAll(), {
         actor: "Owner",
         action: "Revoked everything",
       })
@@ -640,28 +645,19 @@ export class Session {
         { actor: "Guardian", action: "Signed a stop order, without gas", offchain: true },
       );
     }
-    const receipt = this.#note(
-      await this.deployment.stop(
-        this.chain.kind === "local" ? Wallet.createRandom() : this.owner,
-        this.policy,
-        signature,
-      ),
-      { actor: "Carrier", action: "Brought the stop order" },
-    );
-    if (!receipt.ok) {
-      this.set({ problem: explain(receipt.reason) });
-      return;
-    }
-    await this.#refresh({ robbery: null, closed: true, stopped: true });
+    const carrier = this.chain.kind === "local" ? Wallet.createRandom() : this.owner;
+    const bring = () => this.deployment.stop(carrier, this.policy, signature);
+    const entry = { actor: "Carrier", action: "Brought the stop order" };
+    if (await this.#changes("The policy", bring, entry, "stopped"))
+      await this.#refresh({ robbery: null, closed: true, stopped: true, problem: null });
   }
   async restore(i) {
     if (!this.current || this.state.closed || !this.state.live[i]?.revoked) return;
-    this.#note(await this.deployment.restore(this.policy, i), {
-      actor: "Owner",
-      action: "Restored",
-      permission: this.state.permissions[i].label,
-    });
-    await this.#refresh({ robbery: null });
+    const { label } = this.state.permissions[i];
+    const entry = { actor: "Owner", action: "Restored", permission: label };
+    const restore = () => this.deployment.restore(this.policy, i);
+    const done = await this.#changes(`“${label}”`, restore, entry, "restored", "It is still revoked.");
+    await this.#refresh({ robbery: null, ...(done ? { problem: null } : {}) });
   }
 
   // The agent at work, and the attacks ----------------------------------------------
