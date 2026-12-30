@@ -234,6 +234,28 @@ describe("J-03. A node that stands still is not a quiet network", () => {
     clearTimeout(stop);
     expect(told).toContain("blind");
   });
+  test("a second node that stands still does not count as one that agrees", async () => {
+    const { file } = await watching();
+    let at = await rpcChain(url, 31337).then((c) => c.now());
+    const start = at;
+    const told = [];
+    const m = new Monitor({
+      file,
+      staleAfter: 300,
+      clock: () => at,
+      connect: async () => ({ ...(await rpcChain(url, 31337)), now: async () => at }),
+      witnesses: [
+        { url: "https://second.test", open: async () => ({ ...(await rpcChain(url, 31337)), now: async () => start }) },
+      ],
+      tell: (f) => told.push(f.rule),
+    });
+    const end = new AbortController();
+    const tick = setInterval(() => (at += 100), 50);
+    setTimeout(() => end.abort(), 2500);
+    await m.run({ every: 0.02, signal: end.signal });
+    clearInterval(tick);
+    expect(told).toContain("alone");
+  });
   test("a second node is used instead of one that stands still", async () => {
     const { file } = await watching();
     const now = await rpcChain(url, 31337).then((c) => c.now());
