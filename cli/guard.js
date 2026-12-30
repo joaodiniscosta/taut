@@ -13,9 +13,9 @@ import { median } from "../src/monitor/rules";
 const DAY = 86400;
 const KEPT = 200;
 export const DEARER = 15n; // tenths of what a payee usually gets
-/** How long the same amount to the same payee looks like the same bill: most of a period, or a week when there is none. */
 /** A bill sent twice may come back with a cent more, on purpose or not. One part in forty is still the same bill. */
 const alike = (a, b) => (a > b ? a - b : b - a) * 40n <= (a > b ? a : b);
+/** How long the same amount to the same payee looks like the same bill: most of a period, or a week when there is none. */
 const samebill = (p) => (p.period ? Math.floor((p.period * 4) / 5) : 7 * DAY);
 
 export class Guard {
