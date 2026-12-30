@@ -3,7 +3,7 @@
 // passes with its correction. The findings are in audit/REPORT-2.md.
 import { spawn } from "node:child_process";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
-import { AbiCoder, JsonRpcProvider, Wallet, concat } from "ethers";
+import { AbiCoder, JsonRpcProvider, Wallet, concat, getAddress } from "ethers";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import solc from "solc";
@@ -175,9 +175,9 @@ test("J-02. A false link with an account of its own does not fool the owner", as
   const grant = { ...real.grant, account: created };
   const signed = await signGrant(thief, 31337, real.manager, grant);
   await expect(ownerWith({ ...real, grant, signed }, walletOf(), { poll: 40 })).rejects.toThrow("never signed");
-  expect((await ownerWith(real, walletOf(), { poll: 40 })).address).toBe(accounts[0]);
+  expect((await ownerWith(real, walletOf(), { poll: 40 })).address).toBe(getAddress(accounts[0]));
   // A guardian cannot know that by itself, so the page says who signed.
-  expect(signerOf(real)).toBe(accounts[0]);
+  expect(signerOf(real)).toBe(getAddress(accounts[0]));
   expect(signerOf({ ...real, grant, signed })).toBe(thief.address);
   expect(signerOf({ ...real, signed: undefined })).toBeNull();
 });

@@ -1,7 +1,7 @@
 // A link that lets a guardian stop a policy, and one that carries the signed
 // order. What they hold is public: it is after the #, so it does not even reach
 // the server of the page.
-import { getAddress, isAddress } from "ethers";
+import { getAddress, isAddress, recoverAddress } from "ethers";
 import { digestOf } from "../chain/grant";
 import { NETWORKS } from "../chain/networks";
 
@@ -73,5 +73,14 @@ export function readLink(hash) {
     };
   } catch {
     return { broken: true };
+  }
+}
+
+/** Who signed the policy, worked out here and not asked to anybody: an account can be made to say that every signature is good. */
+export function signerOf({ chainId, manager, grant, signed }) {
+  try {
+    return recoverAddress(digestOf(chainId, manager, grant), signed);
+  } catch {
+    return null;
   }
 }

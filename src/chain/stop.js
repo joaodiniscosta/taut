@@ -2,6 +2,7 @@
 // can stop it. The owner can do that and everything else that the page could.
 import { getAddress } from "ethers";
 import { Deployment } from "./deployment";
+import { signerOf } from "../lib/stop-link";
 import { abis, digestOf, signStop } from "./grant";
 import { windowAt } from "./loss";
 import { walletChain } from "./wallet";
@@ -81,8 +82,13 @@ export async function ownerWith({ chainId, manager, grant, signed }, injected, o
     throw friendly(
       `Your wallet is ${me.slice(0, 8)}…${me.slice(-4)}, and that is not the owner of this account. Change the account in your wallet.`,
     );
-  // A link can come from anybody. The account has one manager for good, and only policies of that one count.
-  if ((await ask("MANAGER")) !== manager || !(await isReal(chain, manager, grant, signed)))
+  // A link can come from anybody, and with it an account that says yes to everything. So the signature has to be of this
+  // very wallet. The account has one manager for good, and only policies of that one count.
+  if (
+    signerOf({ chainId, manager, grant, signed }) !== me ||
+    (await ask("MANAGER")) !== manager ||
+    !(await isReal(chain, manager, grant, signed))
+  )
     throw friendly("You never signed this policy for this account. The link is false or broken.");
   const policy = {
     grant,
