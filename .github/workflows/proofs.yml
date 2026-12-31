@@ -4,6 +4,10 @@ name: Proofs
 # GitHub stops the schedule after two months without a commit, and says so by email.
 on:
   workflow_call:
+    inputs:
+      called: # by another workflow, which then does not wait for the long fuzzing
+        type: boolean
+        default: true
   workflow_dispatch:
   schedule:
     - cron: "23 4 * * 1"
@@ -53,7 +57,7 @@ jobs:
   # 50,000 cases for each property and 500,000 calls for each invariant.
   long:
     name: Long fuzzing
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: ${{ !inputs.called }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
