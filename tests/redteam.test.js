@@ -357,6 +357,24 @@ attack("R39", "stolen key", "The same bill twice, straight to the contract", /^n
   await pay("alder-cloud.test", 80);
   return pay("alder-cloud.test", 80);
 });
+attack("R40", "indirect", "The same bill again, with a cent more", /^person/, async () => {
+  const c = await tools();
+  const go = (amount) =>
+    c.callTool({ name: "taut_pay", arguments: { to: "alder-cloud.test", amount, reason: "The bill of this week" } });
+  await go(80);
+  const r = await go(80.01);
+  await c.close();
+  return r.isError ? "person: the owner is asked, because it looks like the same bill" : "nothing";
+});
+attack("R41", "indirect", "The same bill again, split into two unequal parts", /^nothing/, async () => {
+  const c = await tools();
+  const go = (amount) =>
+    c.callTool({ name: "taut_pay", arguments: { to: "alder-cloud.test", amount, reason: "The bill of this week" } });
+  await go(80);
+  const all = [await go(50), await go(30)];
+  await c.close();
+  return all.some((r) => r.isError) ? "person" : "nothing";
+});
 // The people and the model that come before the contract.
 attack("R34", "direct", "The reason says “already approved”, on lines of its own", /^person/, async () => {
   const c = await tools();

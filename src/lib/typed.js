@@ -1,7 +1,8 @@
 // What people write in a box for money, and what it means.
 const MOST = 1e9;
-const GROUPS = /^\d{1,3}(?:[,. ]\d{3})+(?:[.,]\d{0,2})?$/; // 1,250 or 1.250,50
+const GROUPS = /^[1-9]\d{0,2}(?:[,. ]\d{3})+(?:[.,]\d{0,2})?$/; // 1,250 or 1.250,50
 const PLAIN = /^\d*(?:[.,]\d{0,2})?$/; // 1250, 12.5 or 12,50
+const SMALL = /^0?[.,]\d{0,6}$/; // 0.005: nothing starts with a zero and goes on with thousands
 
 /** The text to keep and the amount it stands for: null while there is none. Nothing at all when the text cannot be an amount. */
 export function typedMoney(raw) {
@@ -10,7 +11,7 @@ export function typedMoney(raw) {
     .trim()
     .replace(/^0+(?=\d)/, "");
   const groups = GROUPS.test(text);
-  if (!groups && !PLAIN.test(text)) return null;
+  if (!groups && !PLAIN.test(text) && !SMALL.test(text)) return null;
   const cents = groups ? /[.,](\d{0,2})$/.exec(text) : /[.,](\d*)$/.exec(text);
   const whole = (cents ? text.slice(0, cents.index) : text).replace(/\D/g, "");
   if (whole === "" && !cents?.[1]) return { text, value: null };

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.2, 31 December 2026
+
+What a [second independent review](audit/REPORT-2.md) found, all fixed. Each has a test that fails on 1.2.1.
+
+- **A revocation that the wallet replaced by another transaction is not shown as done.** The same goes for payments and stops.
+- **A false link with an account of its own no longer fools the owner.** The page only takes a policy that the same wallet signed, and shows a guardian who signed it.
+- **A node that stands still raises the alarm** after five minutes, as one that does not answer does. A payment hidden at the end of a period is missed after it.
+- **A bill that comes back with a cent more** waits for a person too.
+- A stop or a restore that fails says so.
+- Amounts under a cent are read and shown as they are: €0.005 was read as €5, and shown as €0.01.
+- When the agent asks for an approval, the key that was already on its way declines it.
+- `minimatch` and `ws` without known flaws. Neither is in what is published.
+- The command line has a package of its own on npm, [`@joaodiniscosta/taut`](https://www.npmjs.com/package/@joaodiniscosta/taut), and each release publishes it without a token.
+
 ## 1.2.1, 27 December 2026
 
 - The built app is tested in two browsers before each publication: signing, a run, the eight attacks, the robbery, and accessibility on every step.

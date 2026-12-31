@@ -72,15 +72,15 @@ taut check policy.json --max-loss 5000   # signs it, attacks the agent, robs the
 
 ## Security
 
-| What                                              | Result                                                                                               |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| [Threat model](docs/threat-model.md)              | What is protected, from whom, and what is left out                                                   |
-| [Security review](docs/security-review.md)        | 22 findings of three adversarial reviews, all fixed, each with a test                                |
-| [Independent adversarial review](audit/REPORT.md) | 13 more findings of December 2026, fixed, each with a test. It is not a professional audit           |
-| Proofs                                            | 7 properties of the contracts, for all values, with Halmos                                           |
-| Fuzzing                                           | 9 properties, 50,000 cases each, against a model that adds up every payment from scratch             |
-| Invariants                                        | 6, over 500,000 random actions of an agent, an owner, a guardian and strangers                       |
-| Mutation                                          | 80 mistakes put into the contracts one at a time, all noticed by the tests, and 22 by the proofs too |
+| What                                       | Result                                                                                                                                                                        |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Threat model](docs/threat-model.md)       | What is protected, from whom, and what is left out                                                                                                                            |
+| [Security review](docs/security-review.md) | 22 findings of three adversarial reviews, all fixed, each with a test                                                                                                         |
+| Independent adversarial reviews            | The [first](audit/REPORT.md) had 13 more findings and the [second](audit/REPORT-2.md), of 30 December 2026, 10. All fixed, each with a test. They are not professional audits |
+| Proofs                                     | 7 properties of the contracts, for all values, with Halmos                                                                                                                    |
+| Fuzzing                                    | 10 properties, 50,000 cases each, against a model that adds up every payment from scratch                                                                                     |
+| Invariants                                 | 8, over 500,000 random actions of an agent, an owner, a guardian and strangers                                                                                                |
+| Mutation                                   | 80 mistakes put into the contracts one at a time, all noticed by the tests, and 22 by the proofs too                                                                          |
 
 The reviews are not audits by a third party, so keep real money away from the contracts. Found a vulnerability? See [SECURITY.md](SECURITY.md).
 

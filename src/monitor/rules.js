@@ -193,6 +193,7 @@ export function watcher({ permissions, labels, nameOf = (a) => a, rules = DEFAUL
   return {
     see,
     spentIn: (index, window) => (spent[index].window === window ? spent[index].amount : 0n),
+    lastWindow: (index) => spent[index].window,
     memory: () => plain(m),
   };
 }

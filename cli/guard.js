@@ -13,6 +13,8 @@ import { median } from "../src/monitor/rules";
 const DAY = 86400;
 const KEPT = 200;
 export const DEARER = 15n; // tenths of what a payee usually gets
+/** A bill sent twice may come back with a cent more, on purpose or not. One part in forty is still the same bill. */
+const alike = (a, b) => (a > b ? a - b : b - a) * 40n <= (a > b ? a : b);
 /** How long the same amount to the same payee looks like the same bill: most of a period, or a week when there is none. */
 const samebill = (p) => (p.period ? Math.floor((p.period * 4) / 5) : 7 * DAY);
 
@@ -68,9 +70,11 @@ export class Guard {
     const earlier = this.paid.filter((x) => x.payee === payee);
     const free = p.approvalAfter < p.limit ? p.approvalAfter : p.limit;
     if (!api) {
-      const same = earlier.findLast((x) => x.amount === amount && now - x.time < samebill(p));
+      const same = earlier.findLast((x) => alike(x.amount, amount) && now - x.time < samebill(p));
       if (same)
-        return `${name} already got exactly ${euro(amount)}, ${ago(now - same.time)}. This may be the same bill again.`;
+        return same.amount === amount
+          ? `${name} already got exactly ${euro(amount)}, ${ago(now - same.time)}. This may be the same bill again.`
+          : `${name} already got ${euro(same.amount)}, ${ago(now - same.time)}, and now wants ${euro(amount)}. This may be the same bill again.`;
       const gap = this.unknown(index, spent, now);
       if (gap > 0n)
         return `“${label}” already paid ${euro(gap)} in this period that this program knows nothing about. This may be a bill that was paid already.`;

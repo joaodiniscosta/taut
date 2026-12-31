@@ -3,6 +3,7 @@
 // network where money is real.
 import { BrowserProvider, formatEther, parseEther } from "ethers";
 import { NETWORKS } from "./networks";
+import { receiptOf } from "./receipt";
 
 export const AGENT_GAS = parseEther("0.003"); // for the agent to send its payments
 
@@ -88,13 +89,7 @@ export async function walletChain(injected = globalThis.ethereum, { poll = 1500,
       const response = await asked(() =>
         (who === signer ? signer : who.connect(provider)).sendTransaction({ to, data, value }),
       );
-      let r;
-      try {
-        r = await response.wait();
-      } catch (e) {
-        if (!e.receipt) throw e;
-        r = e.receipt;
-      }
+      const r = await receiptOf(response);
       return {
         hash: r.hash,
         nonce: response.nonce,

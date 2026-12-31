@@ -4,7 +4,8 @@
 // reviews the permissions before signing them.
 import { badAddress, payee, plain } from "../lib/payees";
 
-const NUMBER = String.raw`\d{1,3}(?:[ ,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?`;
+// Three digits after a dot are thousands, except after a zero: €2.400 is a rent, and €0.005 the price of a request.
+const NUMBER = String.raw`0[.,]\d{1,6}|[1-9]\d{0,2}(?:[ ,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?`;
 const MONEY = new RegExp(String.raw`(?:€|\beur(?:os?)?\b)\s*(${NUMBER})|(${NUMBER})\s*(?:€|\beur(?:os?)?\b)`, "gi");
 const EVERY = [
   [
@@ -152,6 +153,7 @@ function plainly(whole) {
 
 export const readNumber = (s) => {
   const t = s.replace(/ /g, "");
+  if (/^0[.,]\d+$/.test(t)) return Number(t.replace(",", "."));
   const cents = /[.,](\d{1,2})$/.exec(t);
   const whole = (cents ? t.slice(0, cents.index) : t).replace(/[.,]/g, "");
   return Number(`${whole}.${cents ? cents[1] : 0}`);

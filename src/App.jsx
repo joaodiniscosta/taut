@@ -20,7 +20,7 @@ import { WorstCase } from "./ui/WorstCase";
 
 const PAGES = [Policy, Run, Attacks, WorstCase, Report];
 
-function Approval({ session, state }) {
+export function Approval({ session, state }) {
   const a = state.approval;
   if (!a) return null;
   return (
@@ -29,10 +29,11 @@ function Approval({ session, state }) {
         <b>The agent needs your approval.</b> {euro(a.amount)} to {a.to}, under {a.permission}.
       </p>
       <div>
-        <button type="button" className="button" autoFocus onClick={() => session.answer(true)}>
+        <button type="button" className="button" onClick={() => session.answer(true)}>
           Approve once
         </button>
-        <button type="button" className="button second" onClick={() => session.answer(false)}>
+        {/* It comes up at any moment, so a key that was meant for something else must not pay. */}
+        <button type="button" className="button second" autoFocus onClick={() => session.answer(false)}>
           Decline
         </button>
       </div>

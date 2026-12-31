@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { NETWORKS } from "../chain/networks";
 import { dayOf, euro, periodOf } from "../lib/money";
-import { linkOf, readLink } from "../lib/stop-link";
+import { linkOf, readLink, signerOf } from "../lib/stop-link";
 import { NAME } from "../name";
 import { Owner } from "./Owner";
 import { Dialog } from "./Setup";
@@ -23,6 +23,7 @@ export function Stop({ request, onClose }) {
     );
   const { grant, chainId, manager, digest } = request;
   const place = NETWORKS[chainId];
+  const signer = signerOf(request);
   const nobody = /^0x0{40}$/.test(grant.guardian);
   const wallet = async (what, act) => {
     setProblem(null);
@@ -86,7 +87,15 @@ export function Stop({ request, onClose }) {
         )}
         {!done && (
           <p className="small">
-            Compare the account with the one you know, <code className="whole">{grant.account}</code>, and the policy,{" "}
+            {signer ? (
+              <>
+                It was signed by <code className="whole">{signer}</code>. If that is not the owner you know, the link is
+                false.
+              </>
+            ) : (
+              "Nobody signed this policy, so the link is false or broken."
+            )}{" "}
+            The account is <code className="whole">{grant.account}</code>, and the policy{" "}
             <code className="whole">{digest}</code>. Anybody can make a link.
           </p>
         )}
