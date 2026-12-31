@@ -1,31 +1,70 @@
 name: Test and deploy
 
+# Every change goes through this: the checks side by side, then one job that says if all of them passed.
+# On main, what was tested is published, signed, and tried again from where others get it.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
 
+# A new commit makes the checks of the last one pointless, but a publication is never cut in half.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  code:
+    name: Code and integration
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm run test:contracts
       - run: npm test
+      - run: npm run compile
+      - run: npm run build:tools
+      - name: What is generated and kept in the repository is what its source makes
+        run: git diff --exit-code --stat
+
+  contracts:
+    name: Contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:contracts
+
+  page:
+    name: Page and command
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:browser
@@ -36,8 +75,6 @@ jobs:
           path: test-results
           if-no-files-found: ignore
       - run: npm run build:tools
-      - name: The Action in the repository is the one its source makes
-        run: git diff --exit-code --stat action/dist
       - name: The Action accepts the examples
         uses: ./
         with:
@@ -53,9 +90,68 @@ jobs:
         with:
           path: dist
 
+  packages:
+    name: New packages
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: None that the change brings has a known vulnerability
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      contracts: ${{ steps.look.outputs.contracts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: look
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Without something to compare with, everything counts as changed.
+          touched=true
+          if git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
+            git diff --quiet "$BEFORE...HEAD" -- contracts tests/solidity foundry.toml scripts/forge.js \
+              scripts/mutants.js scripts/prove.js .github/workflows/proofs.yml && touched=false
+          fi
+          echo "contracts=$touched" | tee -a "$GITHUB_OUTPUT"
+
+  # Slow, so only when the contracts, their tests or their tools changed. All of it also runs every week.
+  proofs:
+    name: Proofs and mutants
+    needs: changes
+    if: needs.changes.outputs.contracts == 'true'
+    uses: ./.github/workflows/proofs.yml
+
+  # The one check that the rules of main need to ask for. A job that had nothing to do counts as passed, but only these two can.
+  ready:
+    name: Ready
+    if: always()
+    needs: [code, contracts, page, packages, changes, proofs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'to_entries | all(.value.result == "success" or (.value.result == "skipped" and (.key == "packages" or .key == "proofs")))' <<< "$NEEDS"
+
+  # Without these conditions, a job that was skipped further up would skip the publication too.
   deploy:
-    if: github.ref == 'refs/heads/main'
-    needs: build
+    if: ${{ !cancelled() && needs.ready.result == 'success' && github.ref == 'refs/heads/main' }}
+    needs: ready
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -69,8 +165,8 @@ jobs:
 
   # Says, signed, that the command was built here from this commit. This job runs no code of the project or of its packages.
   attest:
-    if: github.ref == 'refs/heads/main'
-    needs: build
+    if: ${{ !cancelled() && needs.ready.result == 'success' && github.ref == 'refs/heads/main' }}
+    needs: ready
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -84,10 +180,14 @@ jobs:
           subject-path: taut.tgz
 
   live:
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.attest.result == 'success' }}
     needs: [deploy, attest]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
