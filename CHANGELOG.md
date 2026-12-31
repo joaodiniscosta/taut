@@ -1,6 +1,6 @@
 # Changelog
 
-## Not published yet
+## 1.2.2, 31 December 2026
 
 What a [second independent review](audit/REPORT-2.md) found, all fixed. Each has a test that fails on 1.2.1.
 
@@ -12,6 +12,7 @@ What a [second independent review](audit/REPORT-2.md) found, all fixed. Each has
 - Amounts under a cent are read and shown as they are: €0.005 was read as €5, and shown as €0.01.
 - When the agent asks for an approval, the key that was already on its way declines it.
 - `minimatch` and `ws` without known flaws. Neither is in what is published.
+- The command line has a package of its own on npm, [`@joaodiniscosta/taut`](https://www.npmjs.com/package/@joaodiniscosta/taut), and each release publishes it without a token.
 
 ## 1.2.1, 27 December 2026
 
