@@ -1,29 +1,27 @@
 name: Proofs
 
-# Proves the properties of tests/solidity/Proofs.t.sol for all values, and then
-# checks that the proofs fail when there is a mistake in the contracts.
+# What is too slow for every change. "Test and deploy" calls it when the contracts change, and it runs once a week by itself.
+# GitHub stops the schedule after two months without a commit, and says so by email.
 on:
+  workflow_call:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      [
-        contracts/**,
-        tests/solidity/Proofs.t.sol,
-        tests/solidity/mutants.js,
-        scripts/prove.js,
-        .github/workflows/proofs.yml,
-      ]
+  schedule:
+    - cron: "23 4 * * 1"
 
 permissions:
   contents: read
 
 jobs:
+  # Proves the properties of tests/solidity/Proofs.t.sol for all values, and then
+  # checks that the proofs fail when there is a mistake in the contracts.
   prove:
+    name: Proofs
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -35,3 +33,38 @@ jobs:
       - run: pip install halmos==0.3.3
       - run: npm run prove
       - run: npm run prove -- mistakes
+
+  # Puts one mistake at a time in the contracts. One that the tests don't notice is a test that is missing.
+  mutants:
+    name: Mutants
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:mutants
+
+  # 50,000 cases for each property and 500,000 calls for each invariant.
+  long:
+    name: Long fuzzing
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:contracts
+        env:
+          FOUNDRY_PROFILE: long

@@ -48,6 +48,21 @@ npm run benchmark -- llama3.2:3b  # one model against the attacks, with Ollama
 npm run benchmark:adaptive -- llama3.2:3b mistral:7b   # an agent, and a thief that insists
 ```
 
+## What happens to a change
+
+| When                                | What runs                                                                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A pull request, and again on `main` | Lint, unit and integration tests, the contracts, the built page in Chromium and WebKit, and whether the generated files are the ones that their source makes |
+| The same, if the contracts changed  | The proofs, and the mutants                                                                                                                                  |
+| A pull request                      | Whether it brings a package with a known vulnerability                                                                                                       |
+| On `main`, if **Ready** passed      | The page and the command are published, the command is signed, and it is downloaded and tried as anybody else would                                          |
+| A release                           | The package goes to npm, only if that commit passed all of this on `main`                                                                                    |
+| Every Monday                        | The proofs, the mutants, and the long fuzzing                                                                                                                |
+
+**Ready** is the check that says if all the others passed. To go back to an older version, revert the pull request: the same way takes it out.
+
+## Rules
+
 - A fix comes with a test that failed before it.
 - A new rule in the contracts comes with a mistake in `tests/solidity/mutants.js` that the tests notice.
 - Nothing that a model says is trusted, and nothing that a payee writes is shown without being escaped.
