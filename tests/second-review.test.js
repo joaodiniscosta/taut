@@ -1,9 +1,8 @@
 // @vitest-environment node
 // Second independent review, December 2026. Each `J-…` failed on commit d1c29a9 and
 // passes with its correction. The findings are in audit/REPORT-2.md.
-import { spawn } from "node:child_process";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
-import { AbiCoder, JsonRpcProvider, Wallet, concat, getAddress } from "ethers";
+import { AbiCoder, Wallet, concat, getAddress } from "ethers";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import solc from "solc";
@@ -16,41 +15,23 @@ import { abis, signGrant } from "../src/chain/grant";
 import { rpcChain } from "../src/chain/rpc";
 import { ownerWith } from "../src/chain/stop";
 import { walletChain } from "../src/chain/wallet";
+import { toJson } from "../src/lib/json";
 import { euro, toMoney } from "../src/lib/money";
 import { signerOf } from "../src/lib/stop-link";
 import { typedMoney } from "../src/lib/typed";
 import { diff } from "../src/policy/diff";
 import { readPolicy } from "../src/policy/file";
 import { Session } from "../src/session";
+import { node } from "./chains";
 
 const DAY = 86400;
-const port = 51000 + (process.pid % 9000);
-const url = `http://127.0.0.1:${port}`;
-let anvil;
-let provider;
+const { url, provider, start, close } = node();
 let accounts;
 const rpc = (method, ...params) => provider.send(method, params);
 beforeAll(async () => {
-  anvil = spawn(process.execPath, ["node_modules/@foundry-rs/anvil/bin.mjs", "--port", String(port), "--silent"], {
-    stdio: "ignore",
-    detached: true,
-  });
-  provider = new JsonRpcProvider(url, 31337, { staticNetwork: true, batchMaxCount: 1, cacheTimeout: -1 });
-  for (let i = 0; !accounts; i++) {
-    try {
-      accounts = await rpc("eth_accounts");
-    } catch (e) {
-      if (i > 100) throw e;
-      await new Promise((r) => {
-        setTimeout(r, 100);
-      });
-    }
-  }
+  accounts = await start();
 }, 60000);
-afterAll(() => {
-  provider.destroy();
-  process.kill(-anvil.pid);
-});
+afterAll(close);
 /** A browser wallet. `lie` can answer instead of the node. */
 const walletOf = ({ account = 0, lie = () => undefined } = {}) => ({
   async request({ method, params }) {
@@ -410,6 +391,6 @@ test("J-10. An amount under a cent is shown as it is, and not as nothing or as a
         permissions: [{ name: "Data", pays: ["meteo-feed.test"], limit, every: "day" }],
       }),
     );
-  const text = JSON.stringify(diff(policy(0.001), policy(0.004)), (_, v) => (typeof v === "bigint" ? `${v}` : v));
+  const text = toJson(diff(policy(0.001), policy(0.004)));
   expect(text).toMatch(/from €0\.001 a day to €0\.004 a day/);
 });
