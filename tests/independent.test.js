@@ -1,10 +1,9 @@
 // @vitest-environment node
 // Independent review of December 2026. Each `I-…` failed on commit 963dcec and
 // passes with its correction. The findings are in audit/REPORT.md.
-import { spawn } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { createServer } from "node:http";
-import { JsonRpcProvider, Wallet } from "ethers";
+import { Wallet } from "ethers";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -20,33 +19,14 @@ import { linkOf, readLink } from "../src/lib/stop-link";
 import { Session } from "../src/session";
 import { Connect } from "../src/ui/Connect";
 import { Policy } from "../src/ui/Policy";
+import { node } from "./chains";
 
-const port = 31000 + (process.pid % 9000);
-const url = `http://127.0.0.1:${port}`;
-let anvil;
-let provider;
+const { url, provider, start, close } = node();
 let accounts;
 beforeAll(async () => {
-  anvil = spawn(process.execPath, ["node_modules/@foundry-rs/anvil/bin.mjs", "--port", String(port), "--silent"], {
-    stdio: "ignore",
-    detached: true,
-  });
-  provider = new JsonRpcProvider(url, 31337, { staticNetwork: true, batchMaxCount: 1, cacheTimeout: -1 });
-  for (let i = 0; !accounts; i++) {
-    try {
-      accounts = await provider.send("eth_accounts", []);
-    } catch (e) {
-      if (i > 100) throw e;
-      await new Promise((r) => {
-        setTimeout(r, 100);
-      });
-    }
-  }
+  accounts = await start();
 }, 60000);
-afterAll(() => {
-  provider.destroy();
-  process.kill(-anvil.pid);
-});
+afterAll(close);
 
 /** A browser wallet. `lie` can answer instead of the node: the page only knows what its wallet tells it. */
 const walletOf = ({ account = 0, lie = () => undefined } = {}) => ({

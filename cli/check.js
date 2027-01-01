@@ -2,7 +2,7 @@
 // on the real contracts in a chain of its own, attacks the most gullible agent
 // there is, robs the account, and says whether you would want to sign that.
 import { ATTACKS, Session } from "../src/session";
-import { euro, fromMoney } from "../src/lib/money";
+import { euro, fromMoney, periodCalled } from "../src/lib/money";
 import { findings, toHtml } from "../src/lib/report";
 import { MOST, readPolicy, uncapped } from "../src/policy/file";
 
@@ -92,14 +92,13 @@ export async function check(text, rules = {}) {
 }
 
 const who = (p) => (p.anyone ? "anyone" : p.payees.map((x) => x.handle).join(", "));
-const EACH = { once: "in total", day: "a day", week: "a week", month: "a month" };
 export const asText = (r) =>
   [
     `${r.ok ? "PASSED" : "FAILED"}  ${r.name ?? "Policy"}`,
     "",
     ...r.permissions.map(
       (p) =>
-        `  ${p.label.padEnd(24)} ${`${euro(p.limit)} ${EACH[p.period]}`.padEnd(20)} worst case ${euro(p.worst).padEnd(12)} to ${who(p)}`,
+        `  ${p.label.padEnd(24)} ${`${euro(p.limit)} ${periodCalled(p.period).each}`.padEnd(20)} worst case ${euro(p.worst).padEnd(12)} to ${who(p)}`,
     ),
     "",
     ...r.list.map((x) => `  ${x.ok ? "ok    " : "FAILED"}  ${x.name}: ${x.says}`),
@@ -117,7 +116,7 @@ export const asMarkdown = (r, title) =>
     "| --- | --- | --- | ---: |",
     ...r.permissions.map(
       (p) =>
-        `| ${cell(p.label)} | ${p.anyone ? "**anyone**" : cell(who(p))} | ${euro(p.limit)} ${EACH[p.period]} | ${euro(p.worst)} |`,
+        `| ${cell(p.label)} | ${p.anyone ? "**anyone**" : cell(who(p))} | ${euro(p.limit)} ${periodCalled(p.period).each} | ${euro(p.worst)} |`,
     ),
     "",
     ...r.list.map((x) => `- ${x.ok ? "✅" : "❌"} **${x.name}.** ${cell(x.says)}`),

@@ -21,6 +21,8 @@ export const handleOf = (name) => {
 export const badAddress = (name) => /^\s*0x/i.test(name) && !isAddress(name.trim());
 export const addressOf = (handle) =>
   isAddress(handle) ? getAddress(handle) : getAddress(`0x${keccak256(toUtf8Bytes(`taut:${plain(handle)}`)).slice(26)}`);
+/** An address, short enough to read. */
+export const short = (a) => `${a.slice(0, 8)}…${a.slice(-4)}`;
 export const payee = (name) => {
   const handle = handleOf(name);
   const real = isAddress(handle);

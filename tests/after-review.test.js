@@ -2,12 +2,11 @@
 // What the independent review left open: the half of I-03 that still needed the tab,
 // the attacks that nothing stopped (R09, R10, R13), a node that lies about everything,
 // and the suspicions S-1 to S-3. S-1 and S-3 are also in x402.test.js.
-import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
-import { JsonRpcProvider, Wallet } from "ethers";
+import { Wallet } from "ethers";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { fromAgentFile, sandbox, server } from "../cli/mcp";
 import { hostsOf } from "../cli/net";
@@ -21,35 +20,16 @@ import { toMoney } from "../src/lib/money";
 import { addressOf } from "../src/lib/payees";
 import { linkOf, readLink } from "../src/lib/stop-link";
 import { Session } from "../src/session";
+import { node } from "./chains";
 
-const port = 41000 + (process.pid % 9000);
-const url = `http://127.0.0.1:${port}`;
+const { url, provider, start, close } = node();
 const dir = mkdtempSync(join(tmpdir(), "taut-"));
 const DAY = 86400;
-let anvil;
-let provider;
 let accounts;
 beforeAll(async () => {
-  anvil = spawn(process.execPath, ["node_modules/@foundry-rs/anvil/bin.mjs", "--port", String(port), "--silent"], {
-    stdio: "ignore",
-    detached: true,
-  });
-  provider = new JsonRpcProvider(url, 31337, { staticNetwork: true, batchMaxCount: 1, cacheTimeout: -1 });
-  for (let i = 0; !accounts; i++) {
-    try {
-      accounts = await provider.send("eth_accounts", []);
-    } catch (e) {
-      if (i > 100) throw e;
-      await new Promise((r) => {
-        setTimeout(r, 100);
-      });
-    }
-  }
+  accounts = await start();
 }, 60000);
-afterAll(() => {
-  provider.destroy();
-  process.kill(-anvil.pid);
-});
+afterAll(close);
 const walletOf = ({ account = 0, refuse = () => false } = {}) => ({
   async request({ method, params }) {
     if (refuse(method)) throw Object.assign(new Error("User rejected the request."), { code: 4001 });

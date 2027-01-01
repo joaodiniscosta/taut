@@ -1,5 +1,11 @@
 # Changelog
 
+## Not published yet
+
+- Fixed: where the owner approves a payment for an agent outside the page, “1,250” was read as €1.25. It now means the same as in the rest of the page.
+- A signed policy is read by the same code, as strict, from a link, by the monitor and by the MCP server.
+- About 350 lines less, and nothing that anybody can see: what was written two or three times is written once.
+
 ## 1.2.2, 31 December 2026
 
 What a [second independent review](audit/REPORT-2.md) found, all fixed. Each has a test that fails on 1.2.1.

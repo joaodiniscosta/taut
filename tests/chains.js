@@ -1,50 +1,48 @@
 // The same tests run on two chains: the one inside the page, and a full node.
 import { spawn } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
 import { JsonRpcProvider, Wallet } from "ethers";
 import { localChain } from "../src/chain/local";
 
 export const START = 1_800_000_000;
 
+/** A full node for one file of tests: nothing runs until `start`, which answers with its accounts. */
+export function node({ chainId = 31337, flags = [] } = {}) {
+  const port = 10_000 + (process.pid % 22_000); // each file has a process of its own
+  const url = `http://127.0.0.1:${port}`;
+  const provider = new JsonRpcProvider(url, chainId, { staticNetwork: true, batchMaxCount: 1, cacheTimeout: -1 });
+  let anvil;
+  return {
+    url,
+    provider,
+    async start() {
+      const args = ["node_modules/@foundry-rs/anvil/bin.mjs", "--port", String(port), "--silent", ...flags];
+      anvil = spawn(process.execPath, args, { stdio: "ignore", detached: true });
+      for (let i = 0; ; i++) {
+        try {
+          return await provider.send("eth_accounts", []);
+        } catch (e) {
+          if (i > 100) throw e;
+          await sleep(100);
+        }
+      }
+    },
+    close() {
+      provider.destroy();
+      process.kill(-anvil.pid);
+    },
+  };
+}
+
 export async function nodeChain() {
-  const port = 8900 + (process.pid % 700);
-  const anvil = spawn(
-    process.execPath,
-    [
-      "node_modules/@foundry-rs/anvil/bin.mjs",
-      "--port",
-      String(port),
-      "--silent",
-      "--hardfork",
-      "prague",
-      "--chain-id",
-      "7710",
-      "--timestamp",
-      String(START),
-      "--gas-limit",
-      "300000000",
-      "--base-fee",
-      "0",
-      "--gas-price",
-      "0",
-    ],
-    { stdio: "ignore", detached: true },
-  );
-  const provider = new JsonRpcProvider(`http://127.0.0.1:${port}`, 7710, {
-    staticNetwork: true,
-    batchMaxCount: 1,
-    cacheTimeout: -1,
+  const { provider, start, close } = node({
+    chainId: 7710,
+    flags:
+      `--hardfork prague --chain-id 7710 --timestamp ${START} --gas-limit 300000000 --base-fee 0 --gas-price 0`.split(
+        " ",
+      ),
   });
-  for (let i = 0; ; i++) {
-    try {
-      await provider.send("eth_chainId", []);
-      break;
-    } catch (e) {
-      if (i > 80) throw e;
-      await new Promise((r) => {
-        setTimeout(r, 100);
-      });
-    }
-  }
+  await start();
   let now = START;
   const at = async () => {
     now += 1;
@@ -73,10 +71,7 @@ export async function nodeChain() {
       let r = null;
       while (!r) {
         r = await provider.getTransactionReceipt(hash);
-        if (!r)
-          await new Promise((next) => {
-            setTimeout(next, 15);
-          });
+        if (!r) await sleep(15);
       }
       let error = null;
       if (!r.status) {
@@ -117,10 +112,7 @@ export async function nodeChain() {
       await provider.send("evm_setNextBlockTimestamp", [now]);
       await provider.send("evm_mine", []);
     },
-    close: () => {
-      provider.destroy();
-      process.kill(-anvil.pid);
-    },
+    close,
   };
   return chain;
 }

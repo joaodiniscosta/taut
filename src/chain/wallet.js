@@ -4,10 +4,10 @@
 import { BrowserProvider, formatEther, parseEther } from "ethers";
 import { NETWORKS } from "./networks";
 import { receiptOf } from "./receipt";
+import { friendly } from "../lib/friendly";
 
 export const AGENT_GAS = parseEther("0.003"); // for the agent to send its payments
 
-const friendly = (message) => Object.assign(new Error(message), { friendly: true });
 const refusedByOwner = (e) =>
   e?.code === "ACTION_REJECTED" || e?.code === 4001 || e?.info?.error?.code === 4001 || e?.error?.code === 4001;
 /** Wallets wrap the reason of a refusal in different ways. */

@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { isAddress } from "ethers";
 import { euro } from "../lib/money";
+import { short } from "../lib/payees";
 import { CONTROLS, DEALS } from "../session";
+import { Approve, asks } from "./Approve";
 import { Hash } from "./Hash";
 import { Help } from "./Help";
 
@@ -139,7 +140,7 @@ export function Guardian({ session, state }) {
           <p className="note">Stopped for good. Not even you can bring this policy back. Sign a new one to go on.</p>
         ) : mine ? (
           <p>
-            {guardian.address.slice(0, 8)}…{guardian.address.slice(-4)} is the guardian.{" "}
+            {short(guardian.address)} is the guardian.{" "}
             {state.place.kind === "wallet"
               ? "Connect has the link to send."
               : "On a public test network, Connect has a link to send."}
@@ -162,28 +163,11 @@ export function Guardian({ session, state }) {
 }
 
 /** An agent of the owner's own asks through its MCP client, and this is where the owner lets a payment through. */
-export function Approve({ session, state }) {
-  const asking = state.permissions
-    .map((p, i) => ({ p, i }))
-    .filter(({ i }) => {
-      const t = session.policy.grant.permissions[i];
-      return t.approvalAfter < t.limit;
-    });
-  const [which, setWhich] = useState(asking[0]?.i ?? 0);
-  const [to, setTo] = useState("");
-  const [amount, setAmount] = useState("");
+export function Approvals({ session, state }) {
   const [done, setDone] = useState(null);
-  if (state.place.kind !== "wallet" || !asking.length || state.closed) return null;
-  const { payees, anyone } = state.permissions[which];
-  const payee = anyone ? to.trim() : (payees.find((x) => x.address === to)?.address ?? payees[0].address);
-  const n = Number(amount.replace(",", "."));
-  const send = async (e) => {
-    e.preventDefault();
-    setDone(null);
-    const x = `${euro(n)} to ${payee}`;
-    await session.approvePayment(which, payee, n);
-    if (!session.state.problem) setDone(x);
-  };
+  const rows = session.usage().map((u, i) => ({ ...u, label: state.permissions[i].label }));
+  if (state.place.kind !== "wallet" || state.closed || !rows.some(asks)) return null;
+  const names = new Map(state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.name])));
   return (
     <section className="shop approve">
       <div>
@@ -195,56 +179,24 @@ export function Approve({ session, state }) {
           </Help>
         </div>
       </div>
-      <form onSubmit={send}>
-        <label>
-          Permission
-          <select
-            value={which}
-            onChange={(e) => {
-              setWhich(Number(e.target.value));
-              setTo("");
-            }}
-          >
-            {asking.map(({ p, i }) => (
-              <option key={i} value={i}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Payee
-          {anyone ? (
-            <input
-              value={to}
-              placeholder="0x…"
-              maxLength="42"
-              spellCheck="false"
-              onChange={(e) => setTo(e.target.value)}
-            />
-          ) : (
-            <select value={payee} onChange={(e) => setTo(e.target.value)}>
-              {payees.map((x) => (
-                <option key={x.address} value={x.address}>
-                  {x.name}, {x.address}
-                </option>
-              ))}
-            </select>
-          )}
-        </label>
-        <label>
-          Amount in euros
-          <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-        </label>
-        <button className="button second" disabled={Boolean(state.busy) || !(n > 0) || !isAddress(payee)}>
-          {state.busy === "approving" ? "Look at your wallet…" : "Approve once"}
-        </button>
+      <div>
+        <Approve
+          rows={rows}
+          nameOf={(a) => `${names.get(a)}, ${a}`}
+          busy={Boolean(state.busy)}
+          working={state.busy === "approving"}
+          onApprove={async (i, payee, amount) => {
+            setDone(null);
+            await session.approvePayment(i, payee, amount);
+            if (!session.state.problem) setDone(`${euro(amount)} to ${payee}`);
+          }}
+        />
         {done && (
           <p className="small" role="status">
             Approved: {done}.
           </p>
         )}
-      </form>
+      </div>
     </section>
   );
 }

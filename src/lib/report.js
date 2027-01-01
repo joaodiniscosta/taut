@@ -1,10 +1,9 @@
 // What a security team takes away: the policy, the proof, the attacks and the log.
 import { ATTACKS } from "../agents/messages";
 import { NAME } from "../name";
+import { toJson } from "./json";
 import { dayOf, euro, fromMoney, momentOf, periodOf } from "./money";
 import { plot } from "./plot";
-
-const big = (_, v) => (typeof v === "bigint" ? v.toString() : v);
 
 /** Everything that was found, as plain data. */
 export function findings(session, kept = {}) {
@@ -101,7 +100,7 @@ export function findings(session, kept = {}) {
       hash,
       gas,
     })),
-    signed: { grant: JSON.parse(JSON.stringify(grant, big)), signature, payees },
+    signed: { grant: JSON.parse(toJson(grant)), signature, payees },
   };
 }
 
@@ -222,4 +221,3 @@ body{font:15px/1.5 Saira,"Bahnschrift","DIN Alternate","Segoe UI",sans-serif;col
   )}
 <p style="margin-top:28px">Made with ${NAME}. The contracts have not been audited, and all of this is test money.</p></html>`;
 }
-export const toJson = (f) => JSON.stringify(f, null, 2);

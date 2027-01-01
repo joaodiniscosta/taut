@@ -3,35 +3,20 @@ import { fromMoney } from "../lib/money";
 import { save } from "../lib/save";
 import { linkOf } from "../lib/stop-link";
 import { NAME } from "../name";
+import { Copy } from "./Copy";
 import { Dialog } from "./Setup";
+import { friendly } from "../lib/friendly";
 
 const PACK = "https://joaodiniscosta.github.io/taut/taut.tgz";
 const REPO = "https://github.com/joaodiniscosta/taut";
-function Copy({ text, label, short }) {
-  const [done, setDone] = useState(false);
-  return (
-    <div className={`copy${short ? " short" : ""}`}>
-      <pre tabIndex="0" aria-label={label}>
-        {text}
-      </pre>
-      <button
-        type="button"
-        className="link"
-        onClick={() =>
-          navigator.clipboard.writeText(text).then(
-            () => {
-              setDone(true);
-              setTimeout(() => setDone(false), 1600);
-            },
-            () => {},
-          )
-        }
-      >
-        {done ? "Copied" : "Copy"}
-      </button>
-    </div>
-  );
-}
+const Snippet = ({ text, label, short }) => (
+  <div className={`copy${short ? " short" : ""}`}>
+    <pre tabIndex="0" aria-label={label}>
+      {text}
+    </pre>
+    <Copy text={text} />
+  </div>
+);
 
 /** The same policy outside this page: with an agent of your own, in your repository, and in the hands of its guardian. */
 export function Connect({ session, state, onClose }) {
@@ -43,7 +28,7 @@ export function Connect({ session, state, onClose }) {
   const watch = `${NAME.toLowerCase()}-watch.json`;
   const open = async (f) => {
     try {
-      if (f.size > 100_000) throw Object.assign(new Error("That file is too big to be a policy."), { friendly: true });
+      if (f.size > 100_000) throw friendly("That file is too big to be a policy.");
       session.load(await f.text());
       setProblem(null);
       onClose();
@@ -125,13 +110,13 @@ export function Connect({ session, state, onClose }) {
             </button>
           </div>
         )}
-        <Copy label="Settings for an MCP client" text={config} />
+        <Snippet label="Settings for an MCP client" text={config} />
         <h3>Every change to a policy, checked</h3>
         <p>
           This GitHub Action signs the policy on real contracts, attacks the agent and robs the account. It fails when
           the worst case is above what you allow, and can write in the pull request what the change would cost.
         </p>
-        <Copy
+        <Snippet
           label="A step for a GitHub workflow"
           text={`- uses: actions/checkout@v4\n- uses: joaodiniscosta/taut@main\n  with:\n    policy: policies/*.json\n    max-loss: ${Math.max(1, Math.ceil(fromMoney(session.worstOfDraft())))}`}
         />
@@ -145,7 +130,7 @@ export function Connect({ session, state, onClose }) {
               forgets the policy, but an agent that has its file can go on paying until the policy ends: this link is
               then the way back to it.
             </p>
-            <Copy short label="Link to the policy" text={linkOf(session.stopRequest())} />
+            <Snippet short label="Link to the policy" text={linkOf(session.stopRequest())} />
           </>
         )}
         {guard && (
@@ -164,7 +149,7 @@ export function Connect({ session, state, onClose }) {
                 Save the watch file
               </button>
             </div>
-            <Copy
+            <Snippet
               label="Command for the monitor"
               text={`npx -y ${PACK} \\\n  watch ${watch} --key guardian.key --stop high \\\n  --webhook https://your-siem.example/alerts`}
             />

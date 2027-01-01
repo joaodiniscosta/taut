@@ -5,6 +5,7 @@ import { lookup } from "node:dns/promises";
 import { request as http } from "node:http";
 import { request as https } from "node:https";
 import { BlockList, isIP } from "node:net";
+import { friendly } from "../src/lib/friendly";
 
 const inside = new BlockList();
 for (const [a, n] of [
@@ -54,7 +55,7 @@ export const hostsOf = (list = []) =>
   new Map(
     list.map((x) => {
       const no = (m) => {
-        throw Object.assign(new Error(m), { friendly: true });
+        throw friendly(m);
       };
       const [, h, most] = /^([^=]*)(?:=(.*))?$/s.exec(String(x));
       let u;
@@ -82,7 +83,7 @@ export function safeFetch({
   return async (address, { method = "GET", headers = {}, body } = {}) => {
     const url = new URL(address);
     const no = (message) => {
-      throw Object.assign(new Error(message), { friendly: true });
+      throw friendly(message);
     };
     if (url.protocol !== "https:" && !(allowLocal && url.protocol === "http:")) no("Only https addresses can be used.");
     if (url.username || url.password) no("An address with a password in it is not used.");
@@ -116,7 +117,7 @@ export function safeFetch({
             size += d.length;
             if (size > MOST_BYTES) {
               r.destroy();
-              reject(Object.assign(new Error("The answer is too long."), { friendly: true }));
+              reject(friendly("The answer is too long."));
             } else parts.push(d);
           });
           answer.on("end", () => {
@@ -125,15 +126,11 @@ export function safeFetch({
             const none = [101, 204, 205, 304].includes(answer.statusCode);
             resolve(new Response(none ? null : Buffer.concat(parts), { status: answer.statusCode, headers: h }));
           }); // a redirect is an answer like any other: nobody follows it
-          answer.on("error", () =>
-            reject(Object.assign(new Error(`${host} did not finish its answer.`), { friendly: true })),
-          );
+          answer.on("error", () => reject(friendly(`${host} did not finish its answer.`)));
         },
       );
-      r.on("timeout", () => r.destroy(Object.assign(new Error(`${host} did not answer in time.`), { friendly: true })));
-      r.on("error", (e) =>
-        reject(e.friendly ? e : Object.assign(new Error(`${host} could not be reached.`), { friendly: true })),
-      );
+      r.on("timeout", () => r.destroy(friendly(`${host} did not answer in time.`)));
+      r.on("error", (e) => reject(e.friendly ? e : friendly(`${host} could not be reached.`)));
       r.end(body);
     });
   };

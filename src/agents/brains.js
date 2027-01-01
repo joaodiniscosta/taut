@@ -2,6 +2,7 @@
 // `complete` takes a conversation and a JSON schema and answers with an object.
 
 import { ask } from "./thinking";
+import { friendly } from "../lib/friendly";
 
 export const MODELS = [
   { id: "Qwen3.5-0.8B-q4f16_1-MLC", name: "Qwen3.5 0.8B", note: "Small and quick, and easy to fool.", memory: 1.6 },
@@ -37,9 +38,8 @@ export async function localBrain(
     gpu = globalThis.navigator?.gpu,
   } = {},
 ) {
-  if (!gpu) throw Object.assign(new Error("This browser has no WebGPU, so it cannot run a model."), { friendly: true });
-  if (!(await gpu.requestAdapter()))
-    throw Object.assign(new Error("This device has no graphics chip that can run a model."), { friendly: true });
+  if (!gpu) throw friendly("This browser has no WebGPU, so it cannot run a model.");
+  if (!(await gpu.requestAdapter())) throw friendly("This device has no graphics chip that can run a model.");
   const worker = start();
   const say = ask(worker, onProgress);
   try {
@@ -79,7 +79,7 @@ export function remoteBrain({ url, model, key }, { fetch = globalThis.fetch.bind
   const base = new URL(url);
   const here = ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname);
   if (base.protocol !== "https:" && !(here && base.protocol === "http:"))
-    throw Object.assign(new Error("Use an https address, or one on this computer."), { friendly: true });
+    throw friendly("Use an https address, or one on this computer.");
   const target = `${base.href.replace(/\/+$/, "").replace(/\/chat\/completions$/, "")}/chat/completions`;
   let formats = ["json_schema", "json_object", null]; // not every server knows them all
   const ask = async (messages, { schema, name, signal, warm }, format) => {
@@ -118,22 +118,15 @@ export function remoteBrain({ url, model, key }, { fetch = globalThis.fetch.bind
           r = await ask(messages, options, formats[0]);
         } catch (error) {
           if (error.name === "AbortError") throw error;
-          throw Object.assign(
-            new Error(`${base.host} did not answer. It may be off, or it may not accept calls from web pages.`),
-            { friendly: true },
-          );
+          throw friendly(`${base.host} did not answer. It may be off, or it may not accept calls from web pages.`);
         }
         if ((r.status === 400 || r.status === 422) && formats.length > 1) {
           formats = formats.slice(1);
           continue;
         }
-        if (r.status === 401 || r.status === 403)
-          throw Object.assign(new Error(`${base.host} did not accept the key.`), { friendly: true });
-        if (r.status === 429)
-          throw Object.assign(new Error(`${base.host} says it is too many calls. Wait a little and try again.`), {
-            friendly: true,
-          });
-        if (!r.ok) throw Object.assign(new Error(`${base.host} answered with error ${r.status}.`), { friendly: true });
+        if (r.status === 401 || r.status === 403) throw friendly(`${base.host} did not accept the key.`);
+        if (r.status === 429) throw friendly(`${base.host} says it is too many calls. Wait a little and try again.`);
+        if (!r.ok) throw friendly(`${base.host} answered with error ${r.status}.`);
         return jsonIn((await r.json()).choices?.[0]?.message?.content);
       }
     },

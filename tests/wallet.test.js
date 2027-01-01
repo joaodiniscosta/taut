@@ -1,42 +1,18 @@
 // A session on a full node, through a wallet like the one a browser has.
-import { JsonRpcProvider } from "ethers";
-import { spawn } from "node:child_process";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { fromAgentFile } from "../cli/mcp";
 import { stopWith } from "../src/chain/stop";
 import { linkOf, readLink } from "../src/lib/stop-link";
 import { Session } from "../src/session";
 import { toMoney } from "../src/lib/money";
+import { node } from "./chains";
 
-let anvil;
-let provider;
-const port = 9700 + (process.pid % 200);
+const { url, provider, start, close } = node();
+let accounts;
 beforeAll(async () => {
-  anvil = spawn(process.execPath, ["node_modules/@foundry-rs/anvil/bin.mjs", "--port", String(port), "--silent"], {
-    stdio: "ignore",
-    detached: true,
-  });
-  provider = new JsonRpcProvider(`http://127.0.0.1:${port}`, 31337, {
-    staticNetwork: true,
-    batchMaxCount: 1,
-    cacheTimeout: -1,
-  });
-  for (let i = 0; ; i++) {
-    try {
-      await provider.send("eth_chainId", []);
-      break;
-    } catch (e) {
-      if (i > 80) throw e;
-      await new Promise((r) => {
-        setTimeout(r, 100);
-      });
-    }
-  }
+  accounts = await start();
 });
-afterAll(() => {
-  provider.destroy();
-  process.kill(-anvil.pid);
-});
+afterAll(close);
 
 /** A browser wallet, as the page sees it. */
 const walletOf = ({ refuse = () => false, chainId, account = 0 } = {}) => ({
@@ -46,7 +22,7 @@ const walletOf = ({ refuse = () => false, chainId, account = 0 } = {}) => ({
     if (refuse(method)) throw Object.assign(new Error("User rejected the request."), { code: 4001 });
     if (method === "eth_chainId" && chainId) return chainId;
     if (method === "wallet_switchEthereumChain") throw Object.assign(new Error("Unknown chain"), { code: 4902 });
-    if (/^eth_(requestA|a)ccounts$/.test(method)) return [(await provider.send("eth_accounts", []))[account]];
+    if (/^eth_(requestA|a)ccounts$/.test(method)) return [accounts[account]];
     return provider.send(method, params ?? []);
   },
 });
@@ -110,7 +86,7 @@ test("an agent somewhere else uses the policy with the file from the page, and t
   await s.sign();
   const file = JSON.parse(s.agentFile());
   expect(file).toMatchObject({ taut: 1, kind: "agent", chainId: 31337, labels: ["Rent", "Hosting", "Invoices"] });
-  const desk = await fromAgentFile(s.agentFile(), { rpc: `http://127.0.0.1:${port}` });
+  const desk = await fromAgentFile(s.agentFile(), { rpc: url });
   expect(await desk.pay("alder-cloud.test", toMoney(80), "hosting")).toMatchObject({ ok: true, permission: "Hosting" });
   expect(await desk.pay("the-thief.test", toMoney(1), "x")).toMatchObject({ ok: false, refused: "PayeeNotAllowed" });
   expect(s.usage()[1].spent).toBe(0n);
@@ -120,7 +96,7 @@ test("an agent somewhere else uses the policy with the file from the page, and t
 
 test("a guardian far away stops the policy: one signature, and anybody carries it", async () => {
   const s = await moved(walletOf());
-  const [, guardian] = await provider.send("eth_accounts", []);
+  const [, guardian] = accounts;
   s.setGuardian({ kind: "address", address: guardian });
   await s.sign();
   expect(s.state.problem).toBeNull();

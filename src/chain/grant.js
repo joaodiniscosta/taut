@@ -68,6 +68,39 @@ export const signGrant = (signer, chainId, manager, grant) =>
 export const signStop = (signer, chainId, manager, digest) =>
   signer.signTypedData(domain(chainId, manager), STOP, { policy: digest });
 
+const numberIn = (v, bits) => {
+  const n = BigInt(v);
+  if (n < 0n || n >= 1n << BigInt(bits)) throw new Error("That number does not fit");
+  return n;
+};
+/** Reads a policy that was signed somewhere else, out of a file or a link. Everything in it is checked: it may come from anybody. */
+export function readGrant(g) {
+  if (!Array.isArray(g.permissions) || !g.permissions.length || g.permissions.length > 8)
+    throw new Error("A policy has from 1 to 8 permissions");
+  return {
+    account: getAddress(g.account),
+    agent: getAddress(g.agent),
+    guardian: getAddress(g.guardian),
+    permissions: g.permissions.map((p) => {
+      if (typeof p.anyone !== "boolean" || !Array.isArray(p.payees) || p.payees.length > 64)
+        throw new Error("That is not a permission");
+      return {
+        token: getAddress(p.token),
+        payees: p.payees.map(getAddress),
+        anyone: p.anyone,
+        limit: numberIn(p.limit, 128),
+        perPayment: numberIn(p.perPayment, 128),
+        approvalAfter: numberIn(p.approvalAfter, 128),
+        period: Number(numberIn(p.period, 40)),
+        start: Number(numberIn(p.start, 40)),
+        end: Number(numberIn(p.end, 40)),
+      };
+    }),
+    epoch: numberIn(g.epoch, 256),
+    salt: numberIn(g.salt, 256),
+  };
+}
+
 /** The list as it is signed. `null` is anyone, and has to be said. An empty list is a mistake, never a way to say anyone. */
 export const listOf = (payees) => {
   if (payees === null) return { payees: [], anyone: true };

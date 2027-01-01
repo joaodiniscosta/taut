@@ -4,6 +4,7 @@
 import { FetchRequest, JsonRpcProvider } from "ethers";
 import { NETWORKS } from "./networks";
 import { receiptOf } from "./receipt";
+import { friendly } from "../lib/friendly";
 
 export async function rpcChain(url, expected, { timeout = 30_000 } = {}) {
   const request = new FetchRequest(url);
@@ -17,7 +18,7 @@ export async function rpcChain(url, expected, { timeout = 30_000 } = {}) {
   })
     .then((r) => r.json())
     .catch(() => null);
-  if (!asked?.result) throw Object.assign(new Error(`${new URL(url).host} does not answer.`), { friendly: true });
+  if (!asked?.result) throw friendly(`${new URL(url).host} does not answer.`);
   const chainId = Number(asked.result);
   const provider = new JsonRpcProvider(request, chainId, { cacheTimeout: -1, staticNetwork: true });
   if (!NETWORKS[chainId]) throw new Error("That is not a test network. Taut never runs where money is real.");

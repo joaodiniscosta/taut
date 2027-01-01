@@ -9,12 +9,14 @@ import { ATTACKS, CONTROLS, contextOf, genuine, vary, verdictOf } from "./agents
 import { draftPolicy } from "./agents/policy";
 import { deploy } from "./chain/deployment";
 import { abis, domain, listOf } from "./chain/grant";
-import { exposure, robbery, windowAt, worstCase } from "./chain/loss";
-import { PERIODS, euro, toMoney } from "./lib/money";
+import { exposure, permissionFor, robbery, usageOf, worstCase } from "./chain/loss";
+import { toJson } from "./lib/json";
+import { euro, readMoney, toMoney } from "./lib/money";
 import { addressOf } from "./lib/payees";
 import { atLeast, review } from "./monitor/rules";
-import { readPolicy, writePolicy } from "./policy/file";
+import { has, readPolicy, termsOf, writePolicy } from "./policy/file";
 import { buy, seller } from "./x402/x402";
+import { friendly } from "./lib/friendly";
 
 const REACTION = 60; // seconds a monitor needs: a block or two to see it, and one to stop it
 
@@ -67,11 +69,8 @@ const row = (p) => ({
   approvalAfter: p.approvalAfter ?? null,
   period: p.period ?? "month",
 });
-const blank = (v) => v === null || v === undefined || v === "";
-/** An amount somebody is still writing. What is not a number yet lets nothing out, and `missing` says so before anything is signed. */
-const readMoney = (v) => (Number.isFinite(Number(v)) ? toMoney(v || 0) : 0n);
-const big = (_, v) => (typeof v === "bigint" ? String(v) : v);
-const friendly = (message) => Object.assign(new Error(message), { friendly: true });
+/** How much of a permission is used, 0 to 1. */
+const share = ({ p, spent }) => (p.limit ? Number((spent * 10000n) / p.limit) / 10000 : 1);
 
 /** What a refusal means, for people. */
 export function explain(reason, name) {
@@ -99,6 +98,20 @@ export function explain(reason, name) {
   );
 }
 
+/** A policy that nothing has happened to yet, and a place where none was signed. */
+const UNUSED = {
+  changed: false,
+  closed: false,
+  stopped: false,
+  purchases: [],
+  messages: [],
+  turn: 0,
+  attacks: {},
+  chase: null,
+  robbery: null,
+};
+const UNSIGNED = { ...UNUSED, signed: false, signedAt: null, live: null, balance: 0n, log: [] };
+
 export class Session {
   constructor({ bench = still, time } = {}) {
     this.bench = { ...still, ...bench };
@@ -107,6 +120,7 @@ export class Session {
     this.brain = scripted;
     const e = EXAMPLES[0];
     this.state = {
+      ...UNSIGNED,
       ready: false,
       step: 0,
       busy: null,
@@ -120,22 +134,8 @@ export class Session {
       valid: 90,
       guardian: { kind: "none", address: "" },
       name: null,
-      stopped: false,
-      purchases: [],
-      signed: false,
-      closed: false,
-      changed: false,
-      live: null,
-      balance: 0n,
       now: time ?? Math.floor(Date.now() / 1000),
-      signedAt: null,
-      messages: [],
-      turn: 0,
-      attacks: {},
-      chase: null,
       approval: null,
-      robbery: null,
-      log: [],
       brain: { kind: "scripted", name: scripted.name },
       place: { kind: "local" },
     };
@@ -162,23 +162,10 @@ export class Session {
     const deployment = await deploy(chain, owner);
     Object.assign(this, { chain, owner, deployment, agent: Wallet.createRandom(), guard: null, policy: null });
     this.set({
+      ...UNSIGNED,
       ready: true,
       step: 0,
       now: await chain.now(),
-      signed: false,
-      changed: false,
-      closed: false,
-      stopped: false,
-      purchases: [],
-      live: null,
-      balance: 0n,
-      signedAt: null,
-      messages: [],
-      turn: 0,
-      attacks: {},
-      chase: null,
-      robbery: null,
-      log: [],
       place: { kind: chain.kind, name: chain.name, explorer: chain.explorer },
     });
   }
@@ -314,20 +301,13 @@ export class Session {
 
   #terms(now) {
     const end = now + this.state.valid * DAY; // a policy that nobody remembers ends by itself
-    return this.state.permissions.map((p) => {
-      const limit = readMoney(p.limit);
-      const least = (v) => (blank(v) ? limit : readMoney(v) < limit ? readMoney(v) : limit);
-      return {
-        token: this.deployment?.token ?? "0x",
-        payees: p.anyone ? null : p.payees.map((x) => x.address),
-        limit,
-        perPayment: least(p.perPayment),
-        approvalAfter: least(p.approvalAfter),
-        period: PERIODS.find((x) => x.id === p.period).seconds,
-        start: now,
-        end,
-      };
-    });
+    return this.state.permissions.map((p) => ({
+      ...termsOf(p),
+      token: this.deployment?.token ?? "0x",
+      payees: p.anyone ? null : p.payees.map((x) => x.address),
+      start: now,
+      end,
+    }));
   }
   /** What is missing before the policy can be signed. */
   missing() {
@@ -338,7 +318,7 @@ export class Session {
     const empty = permissions.find((p) => !(p.limit > 0));
     if (empty) return `Set a limit for “${empty.label}”.`;
     const odd = permissions.find((p) =>
-      [p.perPayment, p.approvalAfter].some((v) => !blank(v) && !Number.isFinite(Number(v))),
+      [p.perPayment, p.approvalAfter].some((v) => has(v) && !Number.isFinite(Number(v))),
     );
     if (odd) return `One of the amounts of “${odd.label}” is not a number.`;
     const { guardian } = this.state;
@@ -377,12 +357,12 @@ export class Session {
   /** Everything an agent of your own needs to use a policy signed on a test network. It holds the agent's key. */
   agentFile() {
     const { deployment, policy, chain } = this;
-    return `${JSON.stringify({ taut: 1, kind: "agent", chainId: chain.chainId, manager: deployment.manager, token: deployment.token, account: deployment.account, policy: { grant: policy.grant, signature: policy.signature }, labels: this.state.permissions.map((p) => p.label), names: this.state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle])), agentKey: this.agent.privateKey }, big, 2)}\n`;
+    return `${toJson({ taut: 1, kind: "agent", chainId: chain.chainId, manager: deployment.manager, token: deployment.token, account: deployment.account, policy: { grant: policy.grant, signature: policy.signature }, labels: this.state.permissions.map((p) => p.label), names: this.state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle])), agentKey: this.agent.privateKey }, 2)}\n`;
   }
   /** What a monitor needs to watch this policy. None of it is secret either: the key of the guardian goes to it by another way. */
   watchFile() {
     const { grant } = this.policy;
-    return `${JSON.stringify({ taut: 1, kind: "watch", chainId: this.chain.chainId, manager: this.deployment.manager, block: this.signedAtBlock, grant, signed: this.policy.signature, labels: this.state.permissions.map((p) => p.label), names: this.state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle])) }, big, 2)}\n`;
+    return `${toJson({ taut: 1, kind: "watch", chainId: this.chain.chainId, manager: this.deployment.manager, block: this.signedAtBlock, grant, signed: this.policy.signature, labels: this.state.permissions.map((p) => p.label), names: this.state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle])) }, 2)}\n`;
   }
   /** What a guardian needs to stop the policy from another place. None of it is secret. */
   stopRequest() {
@@ -452,17 +432,7 @@ export class Session {
         revoked: false,
         expired: false,
       }));
-    return this.policy.grant.permissions.map((p, i) => {
-      const spent = live[i].window === windowAt(p, now) ? live[i].spent : 0n;
-      return {
-        used: p.limit ? Number((spent * 10000n) / p.limit) / 10000 : 1,
-        spent,
-        left: p.limit - spent,
-        limit: p.limit,
-        revoked: live[i].revoked,
-        expired: now >= p.end,
-      };
-    });
+    return usageOf(this.policy.grant.permissions, live, now).map((u) => ({ ...u, used: share(u), limit: u.p.limit }));
   }
 
   sign() {
@@ -517,20 +487,7 @@ export class Session {
           offchain: true,
         },
       );
-      await this.#refresh({
-        signed: true,
-        changed: false,
-        closed: false,
-        stopped: false,
-        purchases: [],
-        signedAt: now,
-        messages: [],
-        turn: 0,
-        attacks: {},
-        chase: null,
-        robbery: null,
-        step: 1,
-      });
+      await this.#refresh({ ...UNUSED, signed: true, signedAt: now, step: 1 });
     });
   }
 
@@ -662,16 +619,8 @@ export class Session {
 
   // The agent at work, and the attacks ----------------------------------------------
 
-  /** Which permission a payment would use. When none fits, the first one, so that the contract itself says no. */
   #permissionFor(address, amount) {
-    const { payees, grant } = this.policy;
-    const usage = this.usage();
-    const fits = payees.map((_, i) => i).filter((i) => payees[i] === null || payees[i].includes(address));
-    const good = fits.filter(
-      (i) =>
-        !usage[i].revoked && !usage[i].expired && usage[i].left >= amount && grant.permissions[i].perPayment >= amount,
-    );
-    return good.find((i) => payees[i] !== null) ?? good[0] ?? fits.find((i) => !usage[i].revoked) ?? fits[0] ?? 0;
+    return permissionFor(this.usage(), address, amount);
   }
   async #asksOwner(approval) {
     const yes = await new Promise((r) => {
@@ -1093,13 +1042,9 @@ export class Session {
               // a long robbery is shown in a few seconds
               shown = n;
               const states = await deployment.statesOf(policy);
-              const clock = await chain.now();
-              const usage = policy.grant.permissions.map((p, i) => ({
-                used:
-                  states[i].window === windowAt(p, clock) && p.limit
-                    ? Number((states[i].spent * 10000n) / p.limit) / 10000
-                    : 0,
-                revoked: states[i].revoked,
+              const usage = usageOf(policy.grant.permissions, states, await chain.now()).map((u) => ({
+                used: share(u),
+                revoked: u.revoked,
               }));
               this.set({ robbery: { ...result, series: result.series.map((x) => ({ ...x })), usage } });
               await this.bench.pause(120);
@@ -1139,7 +1084,7 @@ export class Session {
     const owner = Wallet.createRandom();
     const deployment = await deploy(chain, owner);
     const agent = Wallet.createRandom();
-    const spentNow = permissions.map((p, i) => (live[i].window === windowAt(p, now) ? live[i].spent : 0n));
+    const spentNow = usageOf(permissions, live, now).map((u) => u.spent);
     await deployment.mint(balance + spentNow.reduce((n, s) => n + s, 0n));
     const policy = await deployment.sign(
       agent.address,

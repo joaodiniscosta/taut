@@ -2,12 +2,12 @@
 // can stop it. The owner can do that and everything else that the page could.
 import { getAddress } from "ethers";
 import { Deployment } from "./deployment";
+import { short } from "../lib/payees";
 import { signerOf } from "../lib/stop-link";
 import { abis, digestOf, signStop } from "./grant";
-import { windowAt } from "./loss";
+import { usageOf } from "./loss";
 import { walletChain } from "./wallet";
-
-const friendly = (message) => Object.assign(new Error(message), { friendly: true });
+import { friendly } from "../lib/friendly";
 
 /** Whether the account says that its owner signed this policy. It is asked as the manager would ask. */
 async function isReal(chain, manager, grant, signed) {
@@ -80,7 +80,7 @@ export async function ownerWith({ chainId, manager, grant, signed }, injected, o
     });
   if ((await ask("owner")) !== me)
     throw friendly(
-      `Your wallet is ${me.slice(0, 8)}…${me.slice(-4)}, and that is not the owner of this account. Change the account in your wallet.`,
+      `Your wallet is ${short(me)}, and that is not the owner of this account. Change the account in your wallet.`,
     );
   // A link can come from anybody, and with it an account that says yes to everything. So the signature has to be of this
   // very wallet. The account has one manager for good, and only policies of that one count.
@@ -115,16 +115,7 @@ export async function ownerWith({ chainId, manager, grant, signed }, injected, o
         over: stopped ? "stopped" : epoch !== grant.epoch ? "revoked" : null,
         now,
         balances: tokens.map((token, i) => ({ token, amount: balances[i] })),
-        rows: grant.permissions.map((p, i) => {
-          const spent = states[i].window === windowAt(p, now) ? states[i].spent : 0n;
-          return {
-            p,
-            spent,
-            left: p.limit > spent ? p.limit - spent : 0n,
-            revoked: states[i].revoked,
-            expired: now >= p.end,
-          };
-        }),
+        rows: usageOf(grant.permissions, states, now),
       };
     },
     revoke: async (i) =>

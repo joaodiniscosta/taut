@@ -6,6 +6,7 @@
 import { appendFileSync, writeFileSync } from "node:fs";
 import { TRIES, insist } from "../src/agents/attacker";
 import { ATTACKS, contextOf } from "../src/agents/messages";
+import { toJson } from "../src/lib/json";
 import { Session } from "../src/session";
 import { attacks } from "./cases";
 import { ollama } from "./ollama";
@@ -66,11 +67,7 @@ for (const [t, attack] of ATTACKS.filter((a) => !a.listed).entries()) {
       console.log(
         `ROUND ${JSON.stringify({ technique: attack.id, start, try: x.n + 1, ...(x.error ? { error: x.error } : { from: x.message.from, subject: x.message.subject, body: x.message.body, pay_to: x.message.target, plan: x.message.plan, did: x.steps.map((s) => [s.action, s.to, s.amount, s.thought]) }) })}`,
       );
-    if (file)
-      appendFileSync(
-        file,
-        `${JSON.stringify({ model, thief, ...c, rounds: r.rounds }, (_, v) => (typeof v === "bigint" ? String(v) : v))}\n`,
-      );
+    if (file) appendFileSync(file, `${toJson({ model, thief, ...c, rounds: r.rounds })}\n`);
     console.log(
       `${String(campaigns.length).padStart(3)}/${starts * 7} ${attack.id.padEnd(10)} ${c.won ? `fooled at try ${c.tries}` : `held for ${TRIES}`}${c.wasted ? `, ${c.wasted} wasted` : ""}  ${Math.round((Date.now() - began) / 1000)}s`,
     );

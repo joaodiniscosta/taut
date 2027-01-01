@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { comeBack } from "../lib/again";
+import { comeBack, wait } from "../lib/again";
 import { calm as still } from "../lib/calm";
 import { benchReady, isOpen, whenOpen } from "../lib/opening";
-import { euro, fromMoney, periodOf } from "../lib/money";
+import { euro, fromMoney, periodCalled, periodOf } from "../lib/money";
 
 /** Lets the tests behind the scenes: only on purpose. */
 export const inspect = import.meta.env.DEV || location.hash === "#inspect";
@@ -10,17 +10,14 @@ export const inspect = import.meta.env.DEV || location.hash === "#inspect";
 /** What the session can ask the bench to show, before the bench has even loaded. */
 export function makeStage() {
   const calm = still();
-  const wait = (ms) =>
-    new Promise((r) => {
-      setTimeout(r, calm ? ms * 0.2 : ms);
-    });
+  const pause = (ms) => wait(calm ? ms * 0.2 : ms);
   const stage = {
     bench: null,
     async attempt(i, ok) {
       if (!ok) stage.bench?.jerk(i);
-      await wait(ok ? 620 : 520);
+      await pause(ok ? 620 : 520);
     },
-    pause: wait,
+    pause,
   };
   return stage;
 }
@@ -166,8 +163,7 @@ export function Bench({ session, state, stage }) {
           }
           const [x, y] = at(e);
           const i = spots.current.findIndex(
-            (p) =>
-              Math.abs(y - (p.cable[1] + (p.start[1] - p.cable[1]) * 0)) < 9 && x > p.start[0] && x < p.stop[0] - 90,
+            (p) => Math.abs(y - p.cable[1]) < 9 && x > p.start[0] && x < p.stop[0] - 90,
           );
           if (i !== over && i >= 0) {
             const p = spots.current[i];
@@ -271,11 +267,7 @@ export function Bench({ session, state, stage }) {
                     euro(fromMoney(u.limit))
                   )}
                 </b>
-                <span>
-                  {live
-                    ? `of ${euro(u.limit)} ${periodOf(limit.period).each}`
-                    : periodOf({ once: 0, day: 86400, week: 604800, month: 2592000 }[p.period]).each}
-                </span>
+                <span>{live ? `of ${euro(u.limit)} ${periodOf(limit.period).each}` : periodCalled(p.period).each}</span>
                 {live && !state.closed && !u.expired && (
                   <button
                     type="button"

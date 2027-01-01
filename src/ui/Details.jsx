@@ -1,30 +1,12 @@
-import { useState } from "react";
 import { momentOf } from "../lib/money";
+import { Copy } from "./Copy";
 import { Dialog } from "./Setup";
 
-function Code({ value }) {
-  const [done, setDone] = useState(false);
-  return (
-    <>
-      <code>{value}</code>{" "}
-      <button
-        type="button"
-        className="link"
-        onClick={() =>
-          navigator.clipboard.writeText(value).then(
-            () => {
-              setDone(true);
-              setTimeout(() => setDone(false), 1600);
-            },
-            () => {},
-          )
-        }
-      >
-        {done ? "Copied" : "Copy"}
-      </button>
-    </>
-  );
-}
+const Code = ({ value }) => (
+  <>
+    <code>{value}</code> <Copy text={value} />
+  </>
+);
 
 /** What identifies this test: what somebody needs to find it again, or to check it from outside. */
 export function Details({ session, state, onClose }) {

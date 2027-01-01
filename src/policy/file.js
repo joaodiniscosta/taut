@@ -3,11 +3,11 @@
 // It is strict on purpose: in a file that protects money, a key that nobody
 // knows is a mistake, not something to pass over in silence.
 import { ZeroAddress, getAddress, isAddress } from "ethers";
+import { periodCalled, readMoney } from "../lib/money";
 import { payee } from "../lib/payees";
 
 export const VERSION = 1;
 export const MOST = { permissions: 8, payees: 32, amount: 1e9, days: 3650, characters: 100_000 };
-const PERIODS = ["once", "day", "week", "month"];
 const TOP = ["$schema", "taut", "name", "account_holds", "valid_days", "guardian", "permissions"];
 const ROW = ["name", "pays", "limit", "every", "max_per_payment", "approval_above"];
 
@@ -111,7 +111,7 @@ export function readPolicy(text) {
           bad.push(`${where} names the same payee twice.`);
       }
     }
-    if (!PERIODS.includes(p.every)) bad.push(`${where}: “every” has to be "once", "day", "week" or "month".`);
+    if (!periodCalled(p.every)) bad.push(`${where}: “every” has to be "once", "day", "week" or "month".`);
     const limit = money(p.limit, `${where}: “limit”`);
     const perPayment = p.max_per_payment == null ? null : money(p.max_per_payment, `${where}: “max_per_payment”`);
     const approvalAfter =
@@ -166,7 +166,18 @@ export const writePolicy = ({ name, holds, valid, guardian, permissions }) =>
     null,
     2,
   )}\n`;
-const has = (v) => v !== null && v !== undefined && v !== "";
+export const has = (v) => v !== null && v !== undefined && v !== "";
+/** What a permission of a file, or of the editor, is for the contract. Without a cap, or with one above the limit, the limit is the cap. */
+export const termsOf = (p) => {
+  const limit = readMoney(p.limit);
+  const least = (v) => (has(v) && readMoney(v) < limit ? readMoney(v) : limit);
+  return {
+    limit,
+    perPayment: least(p.perPayment),
+    approvalAfter: least(p.approvalAfter),
+    period: periodCalled(p.period).seconds,
+  };
+};
 /** Permissions that can pay everything they have in one payment. A first bill that is inflated has nothing to be compared with, so only a cap can refuse it. */
 export const uncapped = (permissions) =>
   permissions.filter((p) => !has(p.perPayment) || Number(p.perPayment) >= Number(p.limit)).map((p) => p.label);

@@ -4,6 +4,7 @@ import { beforeAll, expect, test } from "vitest";
 import { deploy } from "../src/chain/deployment";
 import { exposure, robbery, maxLossOf, worstCase } from "../src/chain/loss";
 import { pageChain, wallet } from "./chains";
+import { toJson } from "../src/lib/json";
 
 const HOUR = 3600;
 const DAY = 24 * HOUR;
@@ -64,10 +65,7 @@ const rob = async (policy, plan) => {
       policy.payees[step.index]?.[0] ?? thief.address,
       step.amount,
     );
-    expect(
-      r.ok,
-      JSON.stringify(r.reason, (_, v) => (typeof v === "bigint" ? String(v) : v)),
-    ).toBe(true);
+    expect(r.ok, toJson(r.reason)).toBe(true);
   }
 };
 

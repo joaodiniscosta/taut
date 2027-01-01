@@ -5,17 +5,18 @@ import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { JsonRpcProvider, NonceManager, Wallet } from "ethers";
+import { NonceManager, Wallet } from "ethers";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { Monitor, Outbox, connectTo, readWatchFile } from "../cli/watch";
 import { bundle } from "../scripts/bundle.js";
 import { deploy } from "../src/chain/deployment";
 import { rpcChain } from "../src/chain/rpc";
+import { toJson } from "../src/lib/json";
 import { toMoney } from "../src/lib/money";
 import { readLink } from "../src/lib/stop-link";
+import { node } from "./chains";
 
-const port = 21000 + (process.pid % 9000);
-const url = `http://127.0.0.1:${port}`;
+const { url, provider, start, close } = node();
 const dir = mkdtempSync(join(tmpdir(), "taut-"));
 const KEY = (i) =>
   [
@@ -23,8 +24,6 @@ const KEY = (i) =>
     "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d",
     "0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a",
   ][i]; // anvil's own, known to everybody
-let anvil;
-let provider;
 let chain;
 let cli;
 /** Sends one transaction after another, as each key can only do here. */
@@ -42,28 +41,14 @@ const signer = (key) => {
 };
 let owner;
 beforeAll(async () => {
-  anvil = spawn(process.execPath, ["node_modules/@foundry-rs/anvil/bin.mjs", "--port", String(port), "--silent"], {
-    stdio: "ignore",
-    detached: true,
-  });
-  for (let i = 0; !chain; i++) {
-    try {
-      chain = await rpcChain(url, 31337);
-    } catch (e) {
-      if (i > 100) throw e;
-      await new Promise((r) => {
-        setTimeout(r, 100);
-      });
-    }
-  }
-  provider = new JsonRpcProvider(url, undefined, { cacheTimeout: -1 });
+  await start();
+  chain = await rpcChain(url, 31337);
   owner = signer(KEY(0));
   cli = await bundle("cli/taut.js", join(dir, "taut.mjs"));
 }, 60000);
 afterAll(() => {
   chain?.close();
-  provider?.destroy();
-  process.kill(-anvil.pid);
+  close();
 });
 const mine = (n = 2) => provider.send("anvil_mine", [`0x${n.toString(16)}`]);
 
@@ -89,19 +74,16 @@ async function setup({ guardian = Wallet.createRandom(), gas = true } = {}) {
     })),
     { guardian: guardian.address },
   );
-  const text = JSON.stringify(
-    {
-      taut: 1,
-      kind: "watch",
-      chainId: 31337,
-      manager: deployment.manager,
-      block: from,
-      grant: policy.grant,
-      labels: ["Rent", "Hosting", "Invoices"],
-      names: shops.map((s, i) => [s, ["rent.test", "host.test", "print.test"][i]]),
-    },
-    (_, v) => (typeof v === "bigint" ? String(v) : v),
-  );
+  const text = toJson({
+    taut: 1,
+    kind: "watch",
+    chainId: 31337,
+    manager: deployment.manager,
+    block: from,
+    grant: policy.grant,
+    labels: ["Rent", "Hosting", "Invoices"],
+    names: shops.map((s, i) => [s, ["rent.test", "host.test", "print.test"][i]]),
+  });
   const pay = async (i, amount) => {
     const r = await deployment.pay(agent, policy, i, shops[i], toMoney(amount));
     await mine();
@@ -368,6 +350,10 @@ describe("the monitor on a network", () => {
       JSON.stringify({ ...f, chainId: 1 }),
       JSON.stringify({ ...f, grant: { ...f.grant, permissions: [] } }),
       JSON.stringify({ ...f, grant: { ...f.grant, agent: "x" } }),
+      JSON.stringify({
+        ...f,
+        grant: { ...f.grant, permissions: f.grant.permissions.map((p) => ({ ...p, limit: String(2n ** 128n) })) },
+      }),
     ])
       expect(() => readWatchFile(bad)).toThrow(/watch file/);
   });

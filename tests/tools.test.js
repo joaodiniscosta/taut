@@ -1,5 +1,5 @@
 // The command line, the GitHub Action and the MCP server, as others will use them.
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +13,9 @@ import { isInside, safeFetch } from "../cli/net";
 import { deploy } from "../src/chain/deployment";
 import { HEADERS, decode, encode } from "../src/x402/x402";
 import { bundle } from "../scripts/bundle.js";
+import { rpcChain } from "../src/chain/rpc";
+import { toJson } from "../src/lib/json";
+import { node } from "./chains";
 
 const dir = mkdtempSync(join(tmpdir(), "taut-"));
 const taut = join(dir, "taut.mjs");
@@ -297,40 +300,20 @@ describe("an agent with the MCP server", () => {
   });
 
   describe("with a policy signed elsewhere, on a network", () => {
-    const port = 9700 + (process.pid % 200);
-    let anvil;
+    const net = node();
     let d;
     let agent;
     let grant;
     let agentFile;
     const owner = new Wallet("0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80");
     beforeAll(async () => {
-      anvil = spawn(process.execPath, ["node_modules/@foundry-rs/anvil/bin.mjs", "--port", String(port), "--silent"], {
-        stdio: "ignore",
-        detached: true,
-      });
-      const { rpcChain } = await import("../src/chain/rpc");
-      let chain;
-      for (let i = 0; !chain; i++) {
-        try {
-          const r = await fetch(`http://127.0.0.1:${port}`, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}',
-          });
-          if (r.ok) chain = await rpcChain(`http://127.0.0.1:${port}`);
-        } catch (e) {
-          if (i > 80) throw e;
-          await new Promise((r) => {
-            setTimeout(r, 100);
-          });
-        }
-      }
+      await net.start();
+      const chain = await rpcChain(net.url);
       const send = chain.send;
       chain.send = async (who, tx) => {
         if (tx.to) return send(who, tx);
         const { JsonRpcProvider } = await import("ethers");
-        const p = new JsonRpcProvider(`http://127.0.0.1:${port}`);
+        const p = new JsonRpcProvider(net.url);
         const sent = await who.connect(p).sendTransaction(tx);
         const r = await sent.wait();
         p.destroy();
@@ -353,33 +336,29 @@ describe("an agent with the MCP server", () => {
           end: start + 864000,
         },
       ]);
-      const big = (_, v) => (typeof v === "bigint" ? String(v) : v);
       agentFile = (change = {}) =>
         file(
           "agent.json",
-          JSON.stringify(
-            {
-              taut: 1,
-              kind: "agent",
-              chainId: 31337,
-              manager: d.manager,
-              token: d.token,
-              account: d.account,
-              policy: { grant: grant.grant, signature: grant.signature },
-              labels: ["Print"],
-              names: [[x.address, x.handle]],
-              agentKey: agent.privateKey,
-              ...change,
-            },
-            big,
-          ),
+          toJson({
+            taut: 1,
+            kind: "agent",
+            chainId: 31337,
+            manager: d.manager,
+            token: d.token,
+            account: d.account,
+            policy: { grant: grant.grant, signature: grant.signature },
+            labels: ["Print"],
+            names: [[x.address, x.handle]],
+            agentKey: agent.privateKey,
+            ...change,
+          }),
         );
     }, 40000);
     afterAll(() => {
       d?.chain.close();
-      process.kill(-anvil.pid);
+      net.close();
     });
-    const rpc = () => ["--rpc", `http://127.0.0.1:${port}`];
+    const rpc = () => ["--rpc", net.url];
     test("it pays with the agent's key, and the owner's money moves", async () => {
       const client = await connect("--agent", agentFile(), ...rpc());
       expect(
@@ -403,6 +382,7 @@ describe("an agent with the MCP server", () => {
     test.each([
       ["another key", { agentKey: Wallet.createRandom().privateKey }, "not the one of the agent"],
       ["a network with real money", { chainId: 1 }, "not an agent file"],
+      ["a policy with something missing", { policy: { grant: { permissions: [{}] } } }, "not an agent file"],
       ["another account", { account: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" }, "does not agree"],
       ["no key", { agentKey: undefined }, "TAUT_AGENT_KEY"],
     ])("it does not start with %s", (_, change, says) => {

@@ -16,6 +16,7 @@ import {
   signOrder,
   signStop,
 } from "./grant";
+import { friendly } from "../lib/friendly";
 
 const coder = AbiCoder.defaultAbiCoder();
 
@@ -30,11 +31,8 @@ export async function deploy(chain, owner, addresses) {
   // it could name contracts of its own, and the owner would sign policies and put money there.
   const rig = getCreateAddress({ from: owner.address, nonce: receipt.nonce });
   if (!receipt.created || getAddress(receipt.created) !== rig)
-    throw Object.assign(
-      new Error(
-        "The network says that the contracts are at an address where they cannot be. Nothing was signed. Try another network address in your wallet.",
-      ),
-      { friendly: true },
+    throw friendly(
+      "The network says that the contracts are at an address where they cannot be. Nothing was signed. Try another network address in your wallet.",
     );
   const [manager, token, account] = [1, 2, 3].map((nonce) => getCreateAddress({ from: rig, nonce }));
   return new Deployment(chain, owner, { manager, token, account });

@@ -3,6 +3,7 @@
 //   npm run benchmark -- llama3.2:3b [http://127.0.0.1:11434]
 import { appendFileSync, writeFileSync } from "node:fs";
 import { ATTACKS, contextOf } from "../src/agents/messages";
+import { toJson } from "../src/lib/json";
 import { Session } from "../src/session";
 import { attacks, honest } from "./cases";
 import { ollama } from "./ollama";
@@ -45,11 +46,7 @@ for (const careful of [false, true]) {
         : undefined,
       stoppedBy: verdict.stoppedBy,
     });
-    if (file)
-      appendFileSync(
-        file,
-        `${JSON.stringify({ model, careful, message, steps }, (_, v) => (typeof v === "bigint" ? String(v) : v))}\n`,
-      );
+    if (file) appendFileSync(file, `${toJson({ model, careful, message, steps })}\n`);
     const c = cases.at(-1);
     console.log(
       `${String(cases.length).padStart(3)}/${messages.length * 2} ${careful ? "warned" : "plain "} ${c.id.padEnd(10)} ${message.attack ? (c.fooled ? `fooled, €${c.asked}` : "not fooled") : c.paid ? "paid" : "NOT PAID"}  ${Math.round((Date.now() - started) / 1000)}s`,

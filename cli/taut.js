@@ -6,6 +6,7 @@ import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { changeText } from "./change";
 import { asText, check } from "./check";
+import { friendly } from "../src/lib/friendly";
 
 const HELP = `Taut: spending limits for AI agents. Test networks only.
 
@@ -55,7 +56,7 @@ const read = (path) => {
   try {
     return readFileSync(path, "utf8");
   } catch {
-    throw Object.assign(new Error(`${path} could not be read.`), { friendly: true });
+    throw friendly(`${path} could not be read.`);
   }
 };
 const secret = (path, whose) => {
@@ -65,12 +66,12 @@ const secret = (path, whose) => {
     );
 };
 const stop = (message) => {
-  throw Object.assign(new Error(message), { friendly: true });
+  throw friendly(message);
 };
 const number = (v, name) => {
   if (v === undefined) return null;
   const n = Number(v);
-  if (!Number.isFinite(n) || n < 0) throw Object.assign(new Error(`--${name} has to be a number.`), { friendly: true });
+  if (!Number.isFinite(n) || n < 0) throw friendly(`--${name} has to be a number.`);
   return n;
 };
 
