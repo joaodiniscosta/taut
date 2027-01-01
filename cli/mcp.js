@@ -7,7 +7,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { Wallet, getAddress, isAddress } from "ethers";
 import * as z from "zod/v4";
 import { deploy } from "../src/chain/deployment";
-import { digestOf, onChain } from "../src/chain/grant";
+import { digestOf, onChain, readGrant } from "../src/chain/grant";
 import { localChain } from "../src/chain/local";
 import { windowAt, worstCase } from "../src/chain/loss";
 import { NETWORKS } from "../src/chain/networks";
@@ -305,15 +305,14 @@ export async function fromAgentFile(
   } catch {
     throw new Error("The agent file is not JSON.");
   }
-  if (
-    f?.taut !== 1 ||
-    f.kind !== "agent" ||
-    !NETWORKS[f.chainId] ||
-    ![f.manager, f.token, f.account].every((a) => isAddress(a ?? "")) ||
-    !Array.isArray(f.policy?.grant?.permissions) ||
-    f.policy.grant.permissions.length > MOST.permissions
-  )
+  let grant;
+  try {
+    if (f.taut !== 1 || f.kind !== "agent" || !NETWORKS[f.chainId]) throw new Error();
+    [f.manager, f.token, f.account].forEach(getAddress);
+    grant = readGrant(f.policy.grant);
+  } catch {
     throw new Error("That is not an agent file from Taut.");
+  }
   const agent = new Wallet(
     key ||
       f.agentKey ||
@@ -321,31 +320,8 @@ export async function fromAgentFile(
         throw new Error("The agent file has no key. Put it in TAUT_AGENT_KEY.");
       })(),
   );
-  const g = f.policy.grant;
-  const big = (v) => BigInt(v);
-  const grant = {
-    account: g.account,
-    agent: g.agent,
-    guardian: g.guardian,
-    epoch: big(g.epoch),
-    salt: big(g.salt),
-    permissions: g.permissions.map((p) => ({
-      token: p.token,
-      payees: p.payees,
-      anyone: p.anyone,
-      limit: big(p.limit),
-      perPayment: big(p.perPayment),
-      approvalAfter: big(p.approvalAfter),
-      period: Number(p.period),
-      start: Number(p.start),
-      end: Number(p.end),
-    })),
-  };
-  if (getAddress(grant.agent) !== agent.address) throw new Error("The key is not the one of the agent in this policy.");
-  if (
-    getAddress(grant.account) !== getAddress(f.account) ||
-    grant.permissions.some((p) => getAddress(p.token) !== getAddress(f.token))
-  )
+  if (grant.agent !== agent.address) throw new Error("The key is not the one of the agent in this policy.");
+  if (grant.account !== getAddress(f.account) || grant.permissions.some((p) => p.token !== getAddress(f.token)))
     throw new Error("The agent file does not agree with itself.");
   const chain = await rpcChain(rpc ?? NETWORKS[f.chainId].rpc, f.chainId);
   const deployment = await deploy(chain, null, { manager: f.manager, token: f.token, account: f.account });
@@ -353,7 +329,7 @@ export async function fromAgentFile(
     grant,
     signature: f.policy.signature,
     digest: digestOf(chain.chainId, f.manager, grant),
-    payees: grant.permissions.map((p) => (p.anyone ? null : p.payees.map(getAddress))),
+    payees: grant.permissions.map((p) => (p.anyone ? null : p.payees)),
   };
   if ((await deployment.read("LimitManager", f.manager, "digestOf", [onChain(grant)])) !== policy.digest)
     throw new Error("The contract does not read this policy the same way.");

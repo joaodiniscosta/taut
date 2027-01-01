@@ -403,6 +403,7 @@ describe("an agent with the MCP server", () => {
     test.each([
       ["another key", { agentKey: Wallet.createRandom().privateKey }, "not the one of the agent"],
       ["a network with real money", { chainId: 1 }, "not an agent file"],
+      ["a policy with something missing", { policy: { grant: { permissions: [{}] } } }, "not an agent file"],
       ["another account", { account: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" }, "does not agree"],
       ["no key", { agentKey: undefined }, "TAUT_AGENT_KEY"],
     ])("it does not start with %s", (_, change, says) => {

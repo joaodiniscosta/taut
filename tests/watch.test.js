@@ -368,6 +368,10 @@ describe("the monitor on a network", () => {
       JSON.stringify({ ...f, chainId: 1 }),
       JSON.stringify({ ...f, grant: { ...f.grant, permissions: [] } }),
       JSON.stringify({ ...f, grant: { ...f.grant, agent: "x" } }),
+      JSON.stringify({
+        ...f,
+        grant: { ...f.grant, permissions: f.grant.permissions.map((p) => ({ ...p, limit: String(2n ** 128n) })) },
+      }),
     ])
       expect(() => readWatchFile(bad)).toThrow(/watch file/);
   });

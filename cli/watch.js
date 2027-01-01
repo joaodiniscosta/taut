@@ -3,9 +3,9 @@
 // it holds the key of the guardian, which can stop and nothing else.
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { Wallet, getAddress, isAddress } from "ethers";
+import { Wallet, getAddress } from "ethers";
 import { Deployment } from "../src/chain/deployment";
-import { abis, digestOf } from "../src/chain/grant";
+import { abis, digestOf, readGrant } from "../src/chain/grant";
 import { NETWORKS } from "../src/chain/networks";
 import { rpcChain } from "../src/chain/rpc";
 import { windowAt } from "../src/chain/loss";
@@ -31,43 +31,16 @@ export function readWatchFile(text) {
   }
   try {
     if (f.taut !== 1 || f.kind !== "watch" || !NETWORKS[f.chainId]) throw new Error();
-    const number = (v) => {
-      const n = BigInt(v);
-      if (n < 0n) throw new Error();
-      return n;
-    };
-    const address = (a) => {
-      if (!isAddress(a)) throw new Error();
-      return getAddress(a);
-    };
-    const g = f.grant;
-    const grant = {
-      account: address(g.account),
-      agent: address(g.agent),
-      guardian: address(g.guardian),
-      epoch: number(g.epoch),
-      salt: number(g.salt),
-      permissions: g.permissions.map((p) => ({
-        token: address(p.token),
-        payees: p.payees.map(address),
-        anyone: p.anyone === true,
-        limit: number(p.limit),
-        perPayment: number(p.perPayment),
-        approvalAfter: number(p.approvalAfter),
-        period: Number(p.period),
-        start: Number(p.start),
-        end: Number(p.end),
-      })),
-    };
-    if (!grant.permissions.length) throw new Error();
+    const grant = readGrant(f.grant);
+    const manager = getAddress(f.manager);
     return {
       chainId: f.chainId,
-      manager: address(f.manager),
+      manager,
       grant,
-      digest: digestOf(f.chainId, address(f.manager), grant),
+      digest: digestOf(f.chainId, manager, grant),
       labels: grant.permissions.map((_, i) => shown(f.labels?.[i] ?? `Permission ${i + 1}`)),
       signed: /^0x[0-9a-f]{130}$/i.test(f.signed ?? "") ? f.signed : undefined,
-      names: new Map((f.names ?? []).map(([a, n]) => [address(a), shown(n)])),
+      names: new Map((f.names ?? []).map(([a, n]) => [getAddress(a), shown(n)])),
       from: Math.max(0, Number(f.block) || 0),
     };
   } catch {
