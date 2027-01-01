@@ -3,6 +3,7 @@ import { NETWORKS } from "../chain/networks";
 import { dayOf, euro, periodOf } from "../lib/money";
 import { linkOf, readLink, signerOf } from "../lib/stop-link";
 import { NAME } from "../name";
+import { Copy } from "./Copy";
 import { Owner } from "./Owner";
 import { Dialog } from "./Setup";
 
@@ -119,13 +120,7 @@ export function Stop({ request, onClose }) {
               <pre tabIndex="0" aria-label="Link with the signed order">
                 {order}
               </pre>
-              <button
-                type="button"
-                className="link"
-                onClick={() => navigator.clipboard.writeText(order).catch(() => {})}
-              >
-                Copy
-              </button>
+              <Copy text={order} />
             </div>
             <div className="actions">
               <button type="button" className="button stop" disabled={Boolean(work)} onClick={bring}>
