@@ -3,6 +3,7 @@
 // it holds the key of the guardian, which can stop and nothing else.
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 import { Wallet, getAddress } from "ethers";
 import { Deployment } from "../src/chain/deployment";
 import { abis, digestOf, readGrant } from "../src/chain/grant";
@@ -14,9 +15,9 @@ import { linkOf } from "../src/lib/stop-link";
 import { toOcsf } from "../src/monitor/ocsf";
 import { atLeast, readRules, watcher } from "../src/monitor/rules";
 import { shown } from "../src/policy/file";
+import { friendly } from "../src/lib/friendly";
 
 const PAGE = "https://joaodiniscosta.github.io/taut/";
-const friendly = (m) => Object.assign(new Error(m), { friendly: true });
 const events = abis.LimitManager;
 const topic = (name) => events.getEvent(name).topicHash;
 const word = (a) => `0x${a.slice(2).toLowerCase().padStart(64, "0")}`;
@@ -186,6 +187,10 @@ export class Monitor {
       memory: this.memory,
     });
   }
+  /** The contracts, as this node shows them. */
+  #on(chain) {
+    return new Deployment(chain, null, { manager: this.file.manager, account: this.file.grant.account });
+  }
   nameOf = (a) => this.file.names.get(a) ?? a;
   #save() {
     if (!this.statePath) return;
@@ -255,7 +260,7 @@ export class Monitor {
   }
   async #endedOn(chain) {
     const { manager, grant, digest } = this.file;
-    const deployment = new Deployment(chain, null, { manager, account: grant.account });
+    const deployment = this.#on(chain);
     return (
       (await deployment.read("LimitManager", manager, "stopped", [grant.account, digest])) ||
       (await deployment.read("LimitManager", manager, "epochs", [grant.account])) !== grant.epoch
@@ -307,8 +312,7 @@ export class Monitor {
   async #gaps(chain, source) {
     const { grant, labels } = this.file;
     const now = await chain.now();
-    const deployment = new Deployment(chain, null, { manager: this.file.manager, account: grant.account });
-    const states = await deployment.statesOf({ grant, digest: this.file.digest });
+    const states = await this.#on(chain).statesOf({ grant, digest: this.file.digest });
     const gaps = grant.permissions.flatMap((p, i) => {
       // The last period in which something was paid, even if it is over: what was hidden just before its end counts too.
       const w = states[i].window;
@@ -490,19 +494,10 @@ export class Monitor {
   }
 
   async #stop(cause, add) {
-    const deployment = new Deployment(this.chain, null, {
-      manager: this.file.manager,
-      account: this.file.grant.account,
-    });
+    const deployment = this.#on(this.chain);
     const policy = { grant: this.file.grant, digest: this.file.digest };
     const { account } = this.file.grant;
-    const isStopped = (c) =>
-      new Deployment(c, null, { manager: this.file.manager, account }).read(
-        "LimitManager",
-        this.file.manager,
-        "stopped",
-        [account, policy.digest],
-      );
+    const isStopped = (c) => this.#on(c).read("LimitManager", this.file.manager, "stopped", [account, policy.digest]);
     if ((await isStopped(this.chain)) && (await this.#witnesses(isStopped)).every((x) => x.says)) {
       this.over = "stopped";
       return;
@@ -523,18 +518,12 @@ export class Monitor {
         const not = (await this.#witnesses(isStopped)).filter((x) => !x.says);
         if (!not.length) break;
         if (i < 2 && !trouble) {
-          await new Promise((ready) => {
-            setTimeout(ready, this.patience);
-          });
+          await sleep(this.patience);
           continue;
         }
         for (const { o } of not) {
           try {
-            const again = await new Deployment(o.chain, null, { manager: this.file.manager, account }).stop(
-              this.guardian,
-              policy,
-              signature,
-            );
+            const again = await this.#on(o.chain).stop(this.guardian, policy, signature);
             if (again.ok) {
               r = again;
               trouble = null;
@@ -634,25 +623,13 @@ export class Monitor {
       if (once || this.over) {
         await sent;
         for (let i = 0; i < 5 && this.outbox.waiting.length; i++) {
-          await new Promise((r) => {
-            setTimeout(r, 1000 * 2 ** i);
-          });
+          await sleep(1000 * 2 ** i);
           await this.outbox.flush();
         }
         this.#close();
         return this.over;
       }
-      await new Promise((r) => {
-        const t = setTimeout(r, every * 1000);
-        signal?.addEventListener(
-          "abort",
-          () => {
-            clearTimeout(t);
-            r();
-          },
-          { once: true },
-        );
-      });
+      await sleep(every * 1000, null, { signal }).catch(() => {}); // it only fails when it is told to end
       if (signal?.aborted) {
         this.#close();
         return this.over;

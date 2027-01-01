@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { euro } from "../lib/money";
+import { short } from "../lib/payees";
 import { CONTROLS, DEALS } from "../session";
 import { Approve, asks } from "./Approve";
 import { Hash } from "./Hash";
@@ -139,7 +140,7 @@ export function Guardian({ session, state }) {
           <p className="note">Stopped for good. Not even you can bring this policy back. Sign a new one to go on.</p>
         ) : mine ? (
           <p>
-            {guardian.address.slice(0, 8)}…{guardian.address.slice(-4)} is the guardian.{" "}
+            {short(guardian.address)} is the guardian.{" "}
             {state.place.kind === "wallet"
               ? "Connect has the link to send."
               : "On a public test network, Connect has a link to send."}

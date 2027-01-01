@@ -1,6 +1,7 @@
 import fontFile from "@fontsource-variable/saira/files/saira-latin-wght-normal.woff2?url";
 import { useEffect, useMemo, useState } from "react";
-import { findings, toCsv, toHtml, toJson } from "../lib/report";
+import { toJson } from "../lib/json";
+import { findings, toCsv, toHtml } from "../lib/report";
 import { save } from "../lib/save";
 import { NAME } from "../name";
 import { Help } from "./Help";
@@ -67,7 +68,7 @@ export function Report({ session, state }) {
           <button type="button" className="button" onClick={() => save(`${name}.html`, html, "text/html")}>
             Download the report
           </button>
-          <button type="button" className="link" onClick={() => save(`${name}.json`, toJson(f), "application/json")}>
+          <button type="button" className="link" onClick={() => save(`${name}.json`, toJson(f, 2), "application/json")}>
             Evidence and signed policy (JSON)
           </button>
           <button type="button" className="link" onClick={() => save(`${name}-log.csv`, toCsv(f.log), "text/csv")}>

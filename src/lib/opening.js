@@ -1,14 +1,10 @@
 // How the page opens. While it loads, a steel cable hangs across the screen under the name. When the page is ready the cable
 // is pulled taut, and it stays: it is the line that the bench stands on. The name goes to its place in the bar, and the work is
 // drawn under the line, from left to right, as on a drawing board.
-import { letters as fetchLetters } from "./again";
+import { letters as fetchLetters, wait } from "./again";
 import { calm } from "./calm";
 
 const root = typeof document === "undefined" ? null : document.documentElement;
-const wait = (ms) =>
-  new Promise((r) => {
-    setTimeout(r, Math.max(0, ms));
-  });
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const inOut = (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2);
 const PULL = 300;

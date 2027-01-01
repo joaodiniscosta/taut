@@ -4,13 +4,10 @@
 import { getAddress, recoverAddress } from "ethers";
 import { digestOf, readGrant } from "../chain/grant";
 import { NETWORKS } from "../chain/networks";
+import { toJson } from "./json";
 
 const pack = (o) =>
-  btoa(
-    String.fromCharCode(
-      ...new TextEncoder().encode(JSON.stringify(o, (_, v) => (typeof v === "bigint" ? String(v) : v))),
-    ),
-  )
+  btoa(String.fromCharCode(...new TextEncoder().encode(toJson(o))))
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");

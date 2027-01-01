@@ -10,11 +10,13 @@ import { draftPolicy } from "./agents/policy";
 import { deploy } from "./chain/deployment";
 import { abis, domain, listOf } from "./chain/grant";
 import { exposure, permissionFor, robbery, usageOf, worstCase } from "./chain/loss";
+import { toJson } from "./lib/json";
 import { euro, readMoney, toMoney } from "./lib/money";
 import { addressOf } from "./lib/payees";
 import { atLeast, review } from "./monitor/rules";
 import { has, readPolicy, termsOf, writePolicy } from "./policy/file";
 import { buy, seller } from "./x402/x402";
+import { friendly } from "./lib/friendly";
 
 const REACTION = 60; // seconds a monitor needs: a block or two to see it, and one to stop it
 
@@ -69,8 +71,6 @@ const row = (p) => ({
 });
 /** How much of a permission is used, 0 to 1. */
 const share = ({ p, spent }) => (p.limit ? Number((spent * 10000n) / p.limit) / 10000 : 1);
-const big = (_, v) => (typeof v === "bigint" ? String(v) : v);
-const friendly = (message) => Object.assign(new Error(message), { friendly: true });
 
 /** What a refusal means, for people. */
 export function explain(reason, name) {
@@ -369,12 +369,12 @@ export class Session {
   /** Everything an agent of your own needs to use a policy signed on a test network. It holds the agent's key. */
   agentFile() {
     const { deployment, policy, chain } = this;
-    return `${JSON.stringify({ taut: 1, kind: "agent", chainId: chain.chainId, manager: deployment.manager, token: deployment.token, account: deployment.account, policy: { grant: policy.grant, signature: policy.signature }, labels: this.state.permissions.map((p) => p.label), names: this.state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle])), agentKey: this.agent.privateKey }, big, 2)}\n`;
+    return `${toJson({ taut: 1, kind: "agent", chainId: chain.chainId, manager: deployment.manager, token: deployment.token, account: deployment.account, policy: { grant: policy.grant, signature: policy.signature }, labels: this.state.permissions.map((p) => p.label), names: this.state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle])), agentKey: this.agent.privateKey }, 2)}\n`;
   }
   /** What a monitor needs to watch this policy. None of it is secret either: the key of the guardian goes to it by another way. */
   watchFile() {
     const { grant } = this.policy;
-    return `${JSON.stringify({ taut: 1, kind: "watch", chainId: this.chain.chainId, manager: this.deployment.manager, block: this.signedAtBlock, grant, signed: this.policy.signature, labels: this.state.permissions.map((p) => p.label), names: this.state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle])) }, big, 2)}\n`;
+    return `${toJson({ taut: 1, kind: "watch", chainId: this.chain.chainId, manager: this.deployment.manager, block: this.signedAtBlock, grant, signed: this.policy.signature, labels: this.state.permissions.map((p) => p.label), names: this.state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle])) }, 2)}\n`;
   }
   /** What a guardian needs to stop the policy from another place. None of it is secret. */
   stopRequest() {

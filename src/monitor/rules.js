@@ -5,6 +5,7 @@
 // them, and then only the contract is left. Nothing here lowers the number.
 import { windowAt } from "../chain/loss";
 import { dayOf, euro, periodOf } from "../lib/money";
+import { friendly } from "../lib/friendly";
 
 export const SEVERITY = ["informational", "low", "medium", "high", "critical"];
 export const atLeast = (a, b) => SEVERITY.indexOf(a) >= SEVERITY.indexOf(b);
@@ -30,7 +31,7 @@ export const RULES = {
 /** Reads rules somebody wrote. A rule that nobody knows is a mistake, not a rule that never fires. */
 export function readRules(raw = {}) {
   const fail = (m) => {
-    throw Object.assign(new Error(m), { friendly: true });
+    throw friendly(m);
   };
   const out = structuredClone(DEFAULTS);
   const SHAPE = { ...DEFAULTS, hours: { from: 0, to: 24, zone: "UTC" } };

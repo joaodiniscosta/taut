@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { dayOf, euro, periodOf, toMoney } from "../lib/money";
+import { short } from "../lib/payees";
 import { Approve } from "./Approve";
 
-const short = (a) => `${a.slice(0, 8)}…${a.slice(-4)}`;
 /** The owner, back after the tab was closed: the same switches as in the page, with only the link and the wallet. */
 export function Owner({ request, onOpen }) {
   const [w, setW] = useState(null);

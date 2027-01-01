@@ -1,13 +1,14 @@
 import { useCallback, useState } from "react";
 import { NETWORKS } from "../chain/networks";
 import { dayOf, euro, periodOf } from "../lib/money";
+import { short } from "../lib/payees";
 import { linkOf, readLink, signerOf } from "../lib/stop-link";
 import { NAME } from "../name";
 import { Copy } from "./Copy";
 import { Owner } from "./Owner";
 import { Dialog } from "./Setup";
+import { friendly } from "../lib/friendly";
 
-const short = (a) => `${a.slice(0, 8)}…${a.slice(-4)}`;
 /** What a guardian, or the owner, sees after opening the link: what the policy is, and one button. */
 export function Stop({ request, onClose }) {
   const [work, setWork] = useState(null);
@@ -42,11 +43,8 @@ export function Stop({ request, onClose }) {
   const sign = () =>
     wallet("sign", async (w) => {
       if (!(await w.role(manager, grant)))
-        throw Object.assign(
-          new Error(
-            `Your wallet is ${short(w.address)}. Only the owner of the account${nobody ? "" : `, or the guardian ${short(grant.guardian)},`} can stop this policy. Change the account in your wallet.`,
-          ),
-          { friendly: true },
+        throw friendly(
+          `Your wallet is ${short(w.address)}. Only the owner of the account${nobody ? "" : `, or the guardian ${short(grant.guardian)},`} can stop this policy. Change the account in your wallet.`,
         );
       const s = await w.sign(manager, digest);
       setOrder(linkOf({ ...request, digest: undefined, signature: s }));

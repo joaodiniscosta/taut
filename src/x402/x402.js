@@ -6,12 +6,13 @@
 // https://github.com/x402-foundation/x402/blob/main/specs/schemes/exact/scheme_exact_evm.md
 import { ZeroHash, getAddress, isAddress } from "ethers";
 import { abis, carrierOf, executionOf, reasonOf } from "../chain/grant";
+import { friendly } from "../lib/friendly";
 
 export const HEADERS = { required: "PAYMENT-REQUIRED", payment: "PAYMENT-SIGNATURE", settled: "PAYMENT-RESPONSE" };
 export const encode = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))));
 export const decode = (s) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0))));
 export const networkOf = (chainId) => `eip155:${chainId}`;
-const refuse = (code, message) => Object.assign(new Error(message), { code, friendly: true });
+const refuse = (code, message) => Object.assign(friendly(message), { code });
 
 /** Picks the option that this account can pay, and checks it before anything is signed. */
 export function chooseOption(required, { chainId, token, most }) {

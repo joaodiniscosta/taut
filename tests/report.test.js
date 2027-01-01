@@ -1,6 +1,7 @@
 import { beforeAll, expect, test } from "vitest";
 import { ATTACKS, Session } from "../src/session";
-import { conclusion, findings, toCsv, toHtml, toJson } from "../src/lib/report";
+import { toJson } from "../src/lib/json";
+import { conclusion, findings, toCsv, toHtml } from "../src/lib/report";
 import { plot } from "../src/lib/plot";
 
 let session;

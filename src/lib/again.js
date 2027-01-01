@@ -1,6 +1,6 @@
 // The server sometimes fails for a moment. What is missing is asked for again, instead of showing half a page.
 const FAMILY = "Saira Variable";
-const wait = (ms) =>
+export const wait = (ms) =>
   new Promise((r) => {
     setTimeout(r, ms);
   });

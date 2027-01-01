@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { comeBack } from "../lib/again";
+import { comeBack, wait } from "../lib/again";
 import { calm as still } from "../lib/calm";
 import { benchReady, isOpen, whenOpen } from "../lib/opening";
 import { euro, fromMoney, periodCalled, periodOf } from "../lib/money";
@@ -10,17 +10,14 @@ export const inspect = import.meta.env.DEV || location.hash === "#inspect";
 /** What the session can ask the bench to show, before the bench has even loaded. */
 export function makeStage() {
   const calm = still();
-  const wait = (ms) =>
-    new Promise((r) => {
-      setTimeout(r, calm ? ms * 0.2 : ms);
-    });
+  const pause = (ms) => wait(calm ? ms * 0.2 : ms);
   const stage = {
     bench: null,
     async attempt(i, ok) {
       if (!ok) stage.bench?.jerk(i);
-      await wait(ok ? 620 : 520);
+      await pause(ok ? 620 : 520);
     },
-    pause: wait,
+    pause,
   };
   return stage;
 }

@@ -7,6 +7,7 @@
 // only the limit.
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { windowAt } from "../src/chain/loss";
+import { toJson } from "../src/lib/json";
 import { euro, periodOf } from "../src/lib/money";
 import { median } from "../src/monitor/rules";
 
@@ -41,11 +42,7 @@ export class Guard {
     this.paid = [...this.paid, { time: x.time, index: x.index, payee: x.payee, amount: x.amount }].slice(-KEPT);
     if (!this.path) return;
     try {
-      writeFileSync(
-        `${this.path}.new`,
-        JSON.stringify({ policy: this.digest, paid: this.paid }, (_, v) => (typeof v === "bigint" ? String(v) : v)),
-        { mode: 0o600 },
-      );
+      writeFileSync(`${this.path}.new`, toJson({ policy: this.digest, paid: this.paid }), { mode: 0o600 });
       renameSync(`${this.path}.new`, this.path);
     } catch {
       this.say(

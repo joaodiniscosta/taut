@@ -11,6 +11,7 @@ import { digestOf, onChain, readGrant } from "../src/chain/grant";
 import { localChain } from "../src/chain/local";
 import { permissionFor, usageOf, windowAt, worstCase } from "../src/chain/loss";
 import { NETWORKS } from "../src/chain/networks";
+import { friendly } from "../src/lib/friendly";
 import { rpcChain } from "../src/chain/rpc";
 import { euro, fromMoney, periodOf, toMoney } from "../src/lib/money";
 import { addressOf } from "../src/lib/payees";
@@ -155,8 +156,7 @@ class Desk {
         if (!(sure && sure.address === getAddress(o.payTo) && sure.amount === BigInt(o.amount))) {
           const doubt = await this.doubt(index, getAddress(o.payTo), BigInt(o.amount), { api: true });
           if (doubt)
-            throw Object.assign(new Error(doubt), {
-              friendly: true,
+            throw Object.assign(friendly(doubt), {
               ask: {
                 index,
                 address: getAddress(o.payTo),

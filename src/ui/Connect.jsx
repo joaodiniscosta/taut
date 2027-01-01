@@ -5,6 +5,7 @@ import { linkOf } from "../lib/stop-link";
 import { NAME } from "../name";
 import { Copy } from "./Copy";
 import { Dialog } from "./Setup";
+import { friendly } from "../lib/friendly";
 
 const PACK = "https://joaodiniscosta.github.io/taut/taut.tgz";
 const REPO = "https://github.com/joaodiniscosta/taut";
@@ -27,7 +28,7 @@ export function Connect({ session, state, onClose }) {
   const watch = `${NAME.toLowerCase()}-watch.json`;
   const open = async (f) => {
     try {
-      if (f.size > 100_000) throw Object.assign(new Error("That file is too big to be a policy."), { friendly: true });
+      if (f.size > 100_000) throw friendly("That file is too big to be a policy.");
       session.load(await f.text());
       setProblem(null);
       onClose();
