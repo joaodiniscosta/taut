@@ -163,8 +163,7 @@ export function Bench({ session, state, stage }) {
           }
           const [x, y] = at(e);
           const i = spots.current.findIndex(
-            (p) =>
-              Math.abs(y - (p.cable[1] + (p.start[1] - p.cable[1]) * 0)) < 9 && x > p.start[0] && x < p.stop[0] - 90,
+            (p) => Math.abs(y - p.cable[1]) < 9 && x > p.start[0] && x < p.stop[0] - 90,
           );
           if (i !== over && i >= 0) {
             const p = spots.current[i];
