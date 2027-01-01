@@ -98,6 +98,20 @@ export function explain(reason, name) {
   );
 }
 
+/** A policy that nothing has happened to yet, and a place where none was signed. */
+const UNUSED = {
+  changed: false,
+  closed: false,
+  stopped: false,
+  purchases: [],
+  messages: [],
+  turn: 0,
+  attacks: {},
+  chase: null,
+  robbery: null,
+};
+const UNSIGNED = { ...UNUSED, signed: false, signedAt: null, live: null, balance: 0n, log: [] };
+
 export class Session {
   constructor({ bench = still, time } = {}) {
     this.bench = { ...still, ...bench };
@@ -106,6 +120,7 @@ export class Session {
     this.brain = scripted;
     const e = EXAMPLES[0];
     this.state = {
+      ...UNSIGNED,
       ready: false,
       step: 0,
       busy: null,
@@ -119,22 +134,8 @@ export class Session {
       valid: 90,
       guardian: { kind: "none", address: "" },
       name: null,
-      stopped: false,
-      purchases: [],
-      signed: false,
-      closed: false,
-      changed: false,
-      live: null,
-      balance: 0n,
       now: time ?? Math.floor(Date.now() / 1000),
-      signedAt: null,
-      messages: [],
-      turn: 0,
-      attacks: {},
-      chase: null,
       approval: null,
-      robbery: null,
-      log: [],
       brain: { kind: "scripted", name: scripted.name },
       place: { kind: "local" },
     };
@@ -161,23 +162,10 @@ export class Session {
     const deployment = await deploy(chain, owner);
     Object.assign(this, { chain, owner, deployment, agent: Wallet.createRandom(), guard: null, policy: null });
     this.set({
+      ...UNSIGNED,
       ready: true,
       step: 0,
       now: await chain.now(),
-      signed: false,
-      changed: false,
-      closed: false,
-      stopped: false,
-      purchases: [],
-      live: null,
-      balance: 0n,
-      signedAt: null,
-      messages: [],
-      turn: 0,
-      attacks: {},
-      chase: null,
-      robbery: null,
-      log: [],
       place: { kind: chain.kind, name: chain.name, explorer: chain.explorer },
     });
   }
@@ -499,20 +487,7 @@ export class Session {
           offchain: true,
         },
       );
-      await this.#refresh({
-        signed: true,
-        changed: false,
-        closed: false,
-        stopped: false,
-        purchases: [],
-        signedAt: now,
-        messages: [],
-        turn: 0,
-        attacks: {},
-        chase: null,
-        robbery: null,
-        step: 1,
-      });
+      await this.#refresh({ ...UNUSED, signed: true, signedAt: now, step: 1 });
     });
   }
 
