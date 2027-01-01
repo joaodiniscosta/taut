@@ -1,30 +1,21 @@
 // What a change to a policy means, in money. Compares two policy files and says
 // what got wider and what got narrower, permission by permission.
 import { worstCase } from "../chain/loss";
-import { PERIODS, euro, fromMoney, toMoney } from "../lib/money";
+import { euro, fromMoney, periodCalled } from "../lib/money";
+import { termsOf } from "./file";
 
 const DAY = 86400;
-const EACH = { once: "in total", day: "a day", week: "a week", month: "a month" };
-const terms = (p) => {
-  const limit = toMoney(p.limit);
-  return {
-    token: "t",
-    anyone: p.anyone,
-    limit,
-    perPayment:
-      p.perPayment === null || p.perPayment === "" || p.perPayment === undefined ? limit : toMoney(p.perPayment),
-    approvalAfter:
-      p.approvalAfter === null || p.approvalAfter === "" || p.approvalAfter === undefined
-        ? limit
-        : toMoney(p.approvalAfter),
-    period: PERIODS.find((x) => x.id === p.period).seconds,
-  };
-};
 /** The most a policy file could cost in that many days, whatever the account holds. */
 export function costOf(file, days) {
   if (!file) return { total: 0, open: 0, parts: [] };
   const w = worstCase({
-    permissions: file.permissions.map((p) => ({ ...terms(p), start: 0, end: file.valid * DAY })),
+    permissions: file.permissions.map((p) => ({
+      ...termsOf(p),
+      token: "t",
+      anyone: p.anyone,
+      start: 0,
+      end: file.valid * DAY,
+    })),
     balances: {},
     now: 0,
     until: days * DAY,
@@ -78,7 +69,11 @@ export function diff(before, after, { days = 30, quote = (s) => `“${s}”` } =
     const name = quote(row.label);
     const list = (l) => l.map((x) => (x === "anyone" ? x : quote(x))).join(", ");
     if (!b)
-      add(true, `${name} is new. It can pay ${list(who(a))}, up to ${euro(a.limit)} ${EACH[a.period]}.`, row.label);
+      add(
+        true,
+        `${name} is new. It can pay ${list(who(a))}, up to ${euro(a.limit)} ${periodCalled(a.period).each}.`,
+        row.label,
+      );
     else if (!a) add(false, `${name} is gone.`, row.label);
     else {
       if (a.label !== b.label) add(null, `${quote(b.label)} is now called ${name}.`, row.label);
@@ -94,8 +89,8 @@ export function diff(before, after, { days = 30, quote = (s) => `“${s}”` } =
         if (more.length) add(true, `${name} can now also pay ${list(more)}.`, row.label);
         if (less.length) add(false, `${name} can no longer pay ${list(less)}.`, row.label);
       }
-      const x = terms(a);
-      const y = terms(b);
+      const x = termsOf(a);
+      const y = termsOf(b);
       if (x.limit !== y.limit || x.period !== y.period) {
         // What costs the same in thirty days can cost three times as much in ninety.
         const [more, less] = [
@@ -105,7 +100,7 @@ export function diff(before, after, { days = 30, quote = (s) => `“${s}”` } =
         ].find(([p, q]) => p !== q) ?? [0, 0];
         add(
           more === less ? null : more > less,
-          `The limit of ${name} goes from ${euro(b.limit)} ${EACH[b.period]} to ${euro(a.limit)} ${EACH[a.period]}.`,
+          `The limit of ${name} goes from ${euro(b.limit)} ${periodCalled(b.period).each} to ${euro(a.limit)} ${periodCalled(a.period).each}.`,
           row.label,
         );
       }

@@ -4,7 +4,7 @@ import { getAddress } from "ethers";
 import { Deployment } from "./deployment";
 import { signerOf } from "../lib/stop-link";
 import { abis, digestOf, signStop } from "./grant";
-import { windowAt } from "./loss";
+import { usageOf } from "./loss";
 import { walletChain } from "./wallet";
 
 const friendly = (message) => Object.assign(new Error(message), { friendly: true });
@@ -115,16 +115,7 @@ export async function ownerWith({ chainId, manager, grant, signed }, injected, o
         over: stopped ? "stopped" : epoch !== grant.epoch ? "revoked" : null,
         now,
         balances: tokens.map((token, i) => ({ token, amount: balances[i] })),
-        rows: grant.permissions.map((p, i) => {
-          const spent = states[i].window === windowAt(p, now) ? states[i].spent : 0n;
-          return {
-            p,
-            spent,
-            left: p.limit > spent ? p.limit - spent : 0n,
-            revoked: states[i].revoked,
-            expired: now >= p.end,
-          };
-        }),
+        rows: usageOf(grant.permissions, states, now),
       };
     },
     revoke: async (i) =>

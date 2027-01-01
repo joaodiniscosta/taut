@@ -9,12 +9,12 @@ import * as z from "zod/v4";
 import { deploy } from "../src/chain/deployment";
 import { digestOf, onChain, readGrant } from "../src/chain/grant";
 import { localChain } from "../src/chain/local";
-import { windowAt, worstCase } from "../src/chain/loss";
+import { permissionFor, usageOf, windowAt, worstCase } from "../src/chain/loss";
 import { NETWORKS } from "../src/chain/networks";
 import { rpcChain } from "../src/chain/rpc";
-import { PERIODS, euro, fromMoney, periodOf, toMoney } from "../src/lib/money";
+import { euro, fromMoney, periodOf, toMoney } from "../src/lib/money";
 import { addressOf } from "../src/lib/payees";
-import { MOST, readPolicy, shown } from "../src/policy/file";
+import { MOST, readPolicy, shown, termsOf } from "../src/policy/file";
 import { CONTROLS, explain } from "../src/session";
 import { buy, seller } from "../src/x402/x402";
 import { Guard } from "./guard";
@@ -54,31 +54,16 @@ class Desk {
       now,
       balance,
       most: worst.total,
-      rows: permissions.map((p, i) => {
-        const w = windowAt(p, now);
-        const spent = states[i].window === w ? states[i].spent : 0n;
-        return {
-          label: this.labels[i],
-          payees: this.policy.payees[i]?.map((a) => this.names.get(a) ?? a) ?? null,
-          p,
-          spent,
-          left: p.limit > spent ? p.limit - spent : 0n,
-          revoked: states[i].revoked,
-          expired: now >= p.end,
-          again: p.period ? p.start + w * p.period : null,
-        };
-      }),
+      rows: usageOf(permissions, states, now).map((u, i) => ({
+        ...u,
+        label: this.labels[i],
+        payees: this.policy.payees[i]?.map((a) => this.names.get(a) ?? a) ?? null,
+        again: u.p.period ? u.p.start + windowAt(u.p, now) * u.p.period : null,
+      })),
     };
   }
-  /** The permission a payment would use. When none fits, the contract itself says why. */
   async permissionFor(address, amount) {
-    const { rows } = await this.look();
-    const { payees } = this.policy;
-    const fits = rows.map((_, i) => i).filter((i) => payees[i] === null || payees[i].includes(address));
-    const good = fits.filter(
-      (i) => !rows[i].revoked && !rows[i].expired && rows[i].left >= amount && rows[i].p.perPayment >= amount,
-    );
-    return good.find((i) => payees[i] !== null) ?? good[0] ?? fits.find((i) => !rows[i].revoked) ?? fits[0] ?? 0;
+    return permissionFor((await this.look()).rows, address, amount);
   }
   note(entry) {
     this.history.unshift({ at: new Date().toISOString(), ...entry });
@@ -238,22 +223,14 @@ export async function sandbox(text, { allowLocal = false, sellers = [] } = {}) {
   const deployment = await deploy(chain, owner);
   await deployment.mint(toMoney(file.holds ?? 10000));
   const start = await chain.now();
-  const end = start + file.valid * DAY;
-  const least = (v, limit) => (v === null ? limit : toMoney(v) < limit ? toMoney(v) : limit);
   const policy = await deployment.sign(
     agent.address,
-    file.permissions.map((p) => {
-      const limit = toMoney(p.limit);
-      return {
-        payees: p.anyone ? null : p.payees.map((x) => x.address),
-        limit,
-        perPayment: least(p.perPayment, limit),
-        approvalAfter: least(p.approvalAfter, limit),
-        period: PERIODS.find((x) => x.id === p.period).seconds,
-        start,
-        end,
-      };
-    }),
+    file.permissions.map((p) => ({
+      ...termsOf(p),
+      payees: p.anyone ? null : p.payees.map((x) => x.address),
+      start,
+      end: start + file.valid * DAY,
+    })),
   );
   const names = new Map(file.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.handle])));
   for (const s of ["meteo-feed.test", "report-mirror.test"]) names.set(addressOf(s), s);

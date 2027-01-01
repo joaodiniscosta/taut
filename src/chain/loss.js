@@ -6,6 +6,25 @@ const min = (a, b) => (a < b ? a : b);
 export const paysAnyone = (p) => p.anyone;
 export const windowAt = (p, time) => (p.period ? Math.floor((time - p.start) / p.period) + 1 : 1);
 
+/** What is left of each permission now. What was spent counts only in its own period. */
+export const usageOf = (permissions, states, now) =>
+  permissions.map((p, i) => {
+    const spent = states[i].window === windowAt(p, now) ? states[i].spent : 0n;
+    return {
+      p,
+      spent,
+      left: p.limit > spent ? p.limit - spent : 0n,
+      revoked: states[i].revoked,
+      expired: now >= p.end,
+    };
+  });
+/** Which of them a payment would use. When none fits, one that says why: the contract itself refuses it. */
+export function permissionFor(usage, payee, amount) {
+  const fits = usage.map((u, i) => ({ ...u, i })).filter(({ p }) => p.anyone || p.payees.includes(payee));
+  const good = fits.filter((u) => !u.revoked && !u.expired && u.left >= amount && u.p.perPayment >= amount);
+  return (good.find((u) => !u.p.anyone) ?? good[0] ?? fits.find((u) => !u.revoked) ?? fits[0])?.i ?? 0;
+}
+
 /** The most one permission can still let out from `now` until `until` (not included). */
 export function maxLossOf(p, { spent = 0n, window = 0, revoked = false, now, until }) {
   if (revoked || p.perPayment === 0n) return 0n;

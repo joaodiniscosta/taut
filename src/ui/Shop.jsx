@@ -164,8 +164,7 @@ export function Guardian({ session, state }) {
 /** An agent of the owner's own asks through its MCP client, and this is where the owner lets a payment through. */
 export function Approvals({ session, state }) {
   const [done, setDone] = useState(null);
-  const usage = session.usage();
-  const rows = session.policy.grant.permissions.map((p, i) => ({ ...usage[i], p, label: state.permissions[i].label }));
+  const rows = session.usage().map((u, i) => ({ ...u, label: state.permissions[i].label }));
   if (state.place.kind !== "wallet" || state.closed || !rows.some(asks)) return null;
   const names = new Map(state.permissions.flatMap((p) => p.payees.map((x) => [x.address, x.name])));
   return (

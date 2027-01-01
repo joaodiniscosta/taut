@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { comeBack } from "../lib/again";
 import { calm as still } from "../lib/calm";
 import { benchReady, isOpen, whenOpen } from "../lib/opening";
-import { euro, fromMoney, periodOf } from "../lib/money";
+import { euro, fromMoney, periodCalled, periodOf } from "../lib/money";
 
 /** Lets the tests behind the scenes: only on purpose. */
 export const inspect = import.meta.env.DEV || location.hash === "#inspect";
@@ -271,11 +271,7 @@ export function Bench({ session, state, stage }) {
                     euro(fromMoney(u.limit))
                   )}
                 </b>
-                <span>
-                  {live
-                    ? `of ${euro(u.limit)} ${periodOf(limit.period).each}`
-                    : periodOf({ once: 0, day: 86400, week: 604800, month: 2592000 }[p.period]).each}
-                </span>
+                <span>{live ? `of ${euro(u.limit)} ${periodOf(limit.period).each}` : periodCalled(p.period).each}</span>
                 {live && !state.closed && !u.expired && (
                   <button
                     type="button"

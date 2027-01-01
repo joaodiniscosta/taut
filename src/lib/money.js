@@ -1,4 +1,6 @@
 export const toMoney = (n) => BigInt(Math.round(Number(n) * 1e6));
+/** An amount somebody is still writing. What is not a number yet lets nothing out, and `missing` of the session says so before anything is signed. */
+export const readMoney = (v) => (Number.isFinite(Number(v)) ? toMoney(v || 0) : 0n);
 /** A number on its way to another one, never outside the two: a frame can carry a time from before the start. */
 export const onTheWay = (from, to, k) => {
   const t = Math.min(1, Math.max(0, k));
@@ -17,6 +19,8 @@ export const PERIODS = [
   { id: "week", seconds: 7 * DAY, each: "a week" },
   { id: "month", seconds: 30 * DAY, each: "a month" },
 ];
+/** The period that a policy file, or the editor, calls by this name. */
+export const periodCalled = (id) => PERIODS.find((p) => p.id === id);
 const UNITS = [
   ["day", DAY],
   ["hour", 3600],
