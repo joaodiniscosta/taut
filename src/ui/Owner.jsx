@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { isAddress } from "ethers";
 import { dayOf, euro, periodOf, toMoney } from "../lib/money";
+import { Approve } from "./Approve";
 
 const short = (a) => `${a.slice(0, 8)}…${a.slice(-4)}`;
 /** The owner, back after the tab was closed: the same switches as in the page, with only the link and the wallet. */
@@ -129,7 +129,9 @@ export function Owner({ request, onOpen }) {
               `Approved: ${euro(n)} to ${short(payee)}. It is good once, for fifteen minutes.`,
             )
           }
-        />
+        >
+          <p className="small">Approve one payment above what the agent may pay by itself.</p>
+        </Approve>
       )}
       <div className="actions">
         {!over && (
@@ -166,74 +168,5 @@ export function Owner({ request, onOpen }) {
       )}
       {failed}
     </section>
-  );
-}
-
-function Approve({ rows, busy, working, onApprove }) {
-  const asking = rows
-    .map((r, i) => ({ ...r, i }))
-    .filter((r) => r.p.approvalAfter < r.p.limit && !r.revoked && !r.expired);
-  const [which, setWhich] = useState(null);
-  const [to, setTo] = useState("");
-  const [amount, setAmount] = useState("");
-  if (!asking.length) return null;
-  const r = asking.find((x) => x.i === which) ?? asking[0];
-  const payee = r.p.anyone ? to.trim() : r.p.payees.includes(to) ? to : r.p.payees[0];
-  const n = Number(amount.replace(",", "."));
-  return (
-    <form
-      className="approve-one"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onApprove(r.i, payee, n);
-      }}
-    >
-      <p className="small">Approve one payment above what the agent may pay by itself.</p>
-      {asking.length > 1 && (
-        <label>
-          Permission
-          <select
-            value={r.i}
-            onChange={(e) => {
-              setWhich(Number(e.target.value));
-              setTo("");
-            }}
-          >
-            {asking.map((x) => (
-              <option key={x.i} value={x.i}>
-                {euro(x.p.limit)} {periodOf(x.p.period).each}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <label>
-        Payee
-        {r.p.anyone ? (
-          <input
-            value={to}
-            placeholder="0x…"
-            maxLength="42"
-            spellCheck="false"
-            onChange={(e) => setTo(e.target.value)}
-          />
-        ) : (
-          <select value={payee} onChange={(e) => setTo(e.target.value)}>
-            {r.p.payees.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </select>
-        )}
-      </label>
-      <label>
-        Amount in euros
-        <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-      </label>
-      <button className="button second" disabled={busy || !(n > 0) || !isAddress(payee)}>
-        {working ? "Look at your wallet…" : "Approve once"}
-      </button>
-    </form>
   );
 }

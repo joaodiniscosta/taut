@@ -795,7 +795,8 @@ input:checked {
   color: transparent !important;
 }
 .editor .amount input,
-.terms .amount input {
+.terms .amount input,
+.approve-one .amount input {
   width: calc(var(--chars, 5) * 0.62em + 6px);
   font-variant-numeric: tabular-nums;
   border: 0;
@@ -1551,34 +1552,6 @@ legend {
   color: var(--loss);
   font-weight: 560;
 }
-.approve form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 14px 18px;
-  min-width: 0;
-}
-.approve label {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-  font-size: 15px;
-}
-.approve :is(select, input) {
-  border: 1.5px solid var(--ink);
-  border-radius: 3px;
-  background: #fff;
-  padding: 9px 10px;
-  min-height: 44px;
-  min-width: 0;
-  max-width: 100%;
-  font-size: 15.5px;
-}
-.approve form .small {
-  flex-basis: 100%;
-  overflow-wrap: anywhere;
-}
 .button.stop {
   background: var(--loss);
   border-color: var(--loss);
@@ -2195,6 +2168,9 @@ code.whole {
 .approve-one p {
   flex-basis: 100%;
 }
+.approve-one + .small {
+  overflow-wrap: anywhere;
+}
 .approve-one label {
   display: grid;
   gap: 4px;
@@ -2202,7 +2178,7 @@ code.whole {
   max-width: 100%;
   font-size: 15px;
 }
-.approve-one :is(select, input) {
+.approve-one :is(select, label > input, .amount) {
   border: 1.5px solid var(--ink);
   border-radius: 3px;
   background: #fff;

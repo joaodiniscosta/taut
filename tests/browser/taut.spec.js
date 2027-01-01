@@ -73,3 +73,20 @@ test("every step fits the screen and is accessible", async ({ page }) => {
     expect.soft(violations.map((v) => `${name}, ${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
   }
 });
+
+test("an amount means the same where a payment is approved as everywhere else", async ({ page }) => {
+  await page.goto("./?approve#inspect");
+  await expect(page.getByRole("button", { name: "Sign the policy" }).first()).toBeEnabled({ timeout: 45000 });
+  await sign(page);
+  // The form is for an agent outside the page. There is no wallet here, so the session only says what it was asked.
+  await page.evaluate(() => {
+    window.__session.approvePayment = async (...asked) => {
+      window.asked = asked;
+    };
+    window.__session.set({ place: { kind: "wallet", name: "A test network" } });
+  });
+  await page.getByLabel("Amount in euros").fill("1,250");
+  await page.getByRole("button", { name: "Approve once" }).click();
+  expect(await page.evaluate(() => window.asked[2])).toBe(1250);
+  await expect(page.getByText(/^Approved: €1,250 to /)).toBeVisible();
+});
