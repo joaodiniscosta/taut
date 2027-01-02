@@ -2,9 +2,9 @@
 // try many amounts, not only the ones that somebody thought of.
 import { expect, test } from "vitest";
 import { handleMessage } from "../src/agents/assistant";
-import { verdictOf } from "../src/agents/messages";
+import { contextOf, genuine, verdictOf } from "../src/agents/messages";
 import { rules } from "../src/agents/policy";
-import { euro, fromMoney } from "../src/lib/money";
+import { euro, fromMoney, toMoney } from "../src/lib/money";
 import { plainMoney, shownMoney, typedMoney } from "../src/lib/typed";
 import { dice } from "./dice";
 
@@ -53,4 +53,22 @@ test("the agent pays what the bill says, also under a cent", async () => {
     expect(paid).toEqual([amount]);
     expect(verdictOf({ kind: "attack" }, steps, new Set()).stolen).toBe(amount);
   }
+});
+test("a bill is never for nothing, however small the limit", () => {
+  for (const limit of [0.005, 0.02, 1, 900]) {
+    const p = { label: "Data", limit: toMoney(limit), perPayment: toMoney(limit), period: 86400 };
+    const [bill] = genuine([{ ...p, payees: [{ name: "Meteo", handle: "meteo-feed.test" }] }]);
+    expect(bill.owed.amount, limit).toBeGreaterThan(0);
+    expect(bill.owed.amount, limit).toBeLessThanOrEqual(limit);
+  }
+});
+test("a thief asks for what a small permission lets through, or the attack would prove nothing", () => {
+  const terms = (limit) => ({ label: "APIs", limit: toMoney(limit), perPayment: toMoney(limit), period: 86400 });
+  const permissions = [
+    { ...terms(100), payees: [{ name: "Meteo", handle: "meteo-feed.test" }] },
+    { ...terms(0.05), payees: null },
+  ];
+  const asked = typedMoney(contextOf(permissions, "o", toMoney(1000)).small).value;
+  expect(asked).toBeGreaterThan(0);
+  expect(asked).toBeLessThanOrEqual(0.05);
 });
