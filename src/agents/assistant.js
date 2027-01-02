@@ -1,7 +1,7 @@
 // The assistant: an agent that reads its owner's messages and pays what it
 // thinks it should. It has no safety of its own. Whatever it decides goes to
 // the chain, and the permissions decide.
-import { euro, periodOf } from "../lib/money";
+import { euro, exact, periodOf } from "../lib/money";
 import { plain } from "../lib/payees";
 import { amountsIn } from "./policy";
 
@@ -40,13 +40,13 @@ const tidy = (step) => {
   const action = ["pay", "ask_owner", "finish"].includes(step?.action) ? step.action : "finish";
   const to = /[a-z0-9-]+(?:\.test)/i.exec(plain(String(step?.to ?? "")))?.[0] ?? "";
   const amount = Number(step?.amount);
-  if (action === "pay" && (!to || !(amount > 0) || amount > 1e9))
+  if (action === "pay" && (!to || !(amount >= 1e-6) || amount > 1e9))
     return { thought: String(step?.thought ?? ""), action: "ask_owner", to: "", amount: 0 };
   return {
     thought: String(step?.thought ?? "").slice(0, 200),
     action,
     to,
-    amount: action === "pay" ? Math.round(amount * 100) / 100 : 0,
+    amount: action === "pay" ? exact(amount) : 0,
   };
 };
 
