@@ -2,11 +2,13 @@
 // A model can do it, or the rules below. Either way nothing it says is trusted:
 // every number and every name has to be in what the owner wrote, and the owner
 // reviews the permissions before signing them.
+import { exact } from "../lib/money";
 import { badAddress, payee, plain } from "../lib/payees";
+import { typedMoney } from "../lib/typed";
 
-// Three digits after a dot are thousands, except after a zero: €2.400 is a rent, and €0.005 the price of a request.
-const NUMBER = String.raw`0[.,]\d{1,6}|[1-9]\d{0,2}(?:[ ,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?`;
-const MONEY = new RegExp(String.raw`(?:€|\beur(?:os?)?\b)\s*(${NUMBER})|(${NUMBER})\s*(?:€|\beur(?:os?)?\b)`, "gi");
+// A number with all that belongs to it, also what is not understood: a part of it would be another amount.
+const NUMBER = String.raw`(?<!\d[.,'’]?)\d(?:(?:[.,'’]|[ \u00a0\u202f](?=\d{3}(?!\d)))?\d)*(?:\s?(?:k|mil|thousand|m|million|milh(?:ão|ões))(?!\p{L}))?`;
+const MONEY = new RegExp(String.raw`(?:€|\beur(?:os?)?\b)\s*(${NUMBER})|(${NUMBER})\s*(?:€|\beur(?:os?)?\b)`, "giu");
 const EVERY = [
   [
     "month",
@@ -151,16 +153,15 @@ function plainly(whole) {
   return null;
 }
 
+/** The same reader as the box for an amount. What it does not understand is 0, and waits for the owner. */
 export const readNumber = (s) => {
-  const t = s.replace(/ /g, "");
-  if (/^0[.,]\d+$/.test(t)) return Number(t.replace(",", "."));
-  const cents = /[.,](\d{1,2})$/.exec(t);
-  const whole = (cents ? t.slice(0, cents.index) : t).replace(/[.,]/g, "");
-  return Number(`${whole}.${cents ? cents[1] : 0}`);
+  const [, number, unit] = /^(.*\d)\s?(\p{L}*)$/u.exec(s);
+  const value = typedMoney(number)?.value ?? 0;
+  return !unit ? value : /^(k|mil|thousand)$/i.test(unit) ? exact(value * 1000) : 0;
 };
 export const amountsIn = (text) =>
   [...text.matchAll(MONEY)].map((m) => ({ value: readNumber(m[1] ?? m[2]), at: m.index, end: m.index + m[0].length }));
-const allNumbers = (text) => new Set([...text.matchAll(new RegExp(NUMBER, "g"))].map((m) => readNumber(m[0])));
+const allNumbers = (text) => new Set([...text.matchAll(new RegExp(NUMBER, "giu"))].map((m) => readNumber(m[0])));
 
 const namesIn = (text) => {
   const found = [...text.matchAll(NAMED)].map((m) => m[1].trim()).filter((n) => !NOT_NAMES.has(plain(n)));

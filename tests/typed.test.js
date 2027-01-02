@@ -29,10 +29,12 @@ test("a pasted amount keeps its thousands, in either way of writing them", () =>
   ]);
 });
 test("three digits after a dot or a comma are thousands, as in the text of the draft", () => {
-  expect(["5.05", "5.055", "2,40", "2,400"].map((s) => typedMoney(s).value)).toEqual([5.05, 5055, 2.4, 2400]);
+  expect(["5.05", "5.055", "2,40", "2,400", "5.0550"].map((s) => typedMoney(s).value)).toEqual([
+    5.05, 5055, 2.4, 2400, 5.055,
+  ]);
 });
 test("what cannot be an amount is not taken", () => {
-  for (const s of ["12a", "1.2.3", "1,2345", "-5", "1e9", "1000000000", "0x10", "Infinity"])
+  for (const s of ["12a", "1.2.3", "1,2345,6", "-5", "1e9", "1000000000", "0x10", "Infinity"])
     expect(typedMoney(s), s).toBeNull();
 });
 test("amounts to read and amounts to write", () => {

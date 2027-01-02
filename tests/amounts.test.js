@@ -1,0 +1,30 @@
+// An amount has to mean the same wherever it is written, shown or read. These
+// try many amounts, not only the ones that somebody thought of.
+import { expect, test } from "vitest";
+import { rules } from "../src/agents/policy";
+import { fromMoney } from "../src/lib/money";
+import { dice } from "./dice";
+
+const roll = dice(7);
+/** Every size up to a thousand million, with every number of decimals that the token has. */
+const AMOUNTS = Array.from({ length: 4000 }, () => {
+  const places = roll(7);
+  const whole = roll(10 ** roll(10));
+  return fromMoney(BigInt(whole) * 1_000_000n + BigInt(roll(10 ** places) * 10 ** (6 - places)));
+}).filter((v) => v > 0 && v < 1e9);
+
+test("the amounts that are tried have every number of decimals", () => {
+  const places = new Set(AMOUNTS.map((v) => (v.toFixed(6).replace(/0+$/, "").split(".")[1] ?? "").length));
+  expect([...places].sort()).toEqual([0, 1, 2, 3, 4, 5, 6]);
+});
+test("a draft never takes a part of a number for the number", () => {
+  const limit = (s) => rules(`${s} a month to Alder Cloud`)[0]?.limit;
+  // thousandfold, if only the part that looks like thousands is read
+  expect(["€1.2345", "€5.0050", "€12345.678", "€1.250,500"].map(limit)).toEqual([1.2345, 5.005, 12345.678, 1250.5]);
+  // as it is pasted from a page in Portuguese, or said in short
+  expect(["1\u00a0250 €", "1\u202f250,50 €", "€2k", "€1.5k", "€5 mil", "5 mil euros"].map(limit)).toEqual([
+    1250, 1250.5, 2000, 1500, 5000, 5000,
+  ]);
+  // not understood: it waits for the owner, and is not half of it
+  expect(["€1'250", "1’250 €", "€1.2.3", "€5 million", "€5m"].map(limit)).toEqual([0, 0, 0, 0, 0]);
+});

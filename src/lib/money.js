@@ -7,6 +7,8 @@ export const onTheWay = (from, to, k) => {
   return t === 1 ? to : Math.round(from + (to - from) * (1 - (1 - t) ** 3));
 };
 export const fromMoney = (v) => Number(v) / 1e6;
+/** What came out of a sum or a product, as the token holds it: six decimals, and no 0.30000000000000004. */
+export const exact = (n) => fromMoney(toMoney(n));
 /** €1,250 or €12.50: cents only when there are any, and what is under a cent too. The token has six decimals. */
 export const euro = (v) => {
   const n = typeof v === "bigint" ? fromMoney(v) : Number(v);
