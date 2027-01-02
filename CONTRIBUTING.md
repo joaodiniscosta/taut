@@ -48,6 +48,13 @@ npm run benchmark -- llama3.2:3b  # one model against the attacks, with Ollama
 npm run benchmark:adaptive -- llama3.2:3b mistral:7b   # an agent, and a thief that insists
 ```
 
+## Where a change goes
+
+To `dev`, in a pull request. `main` is what people use: the page, and the Action of whoever has `taut@main`.
+
+- **A version**: one pull request from `dev` to `main`, with the new number and the changelog. Merge it with a merge commit, because a squash would make the two branches different. Then comes the release, for npm.
+- **An urgent fix**: a pull request to `main`, and then another from `main` to `dev`.
+
 ## What happens to a change
 
 | When                                | What runs                                                                                                                                                    |
