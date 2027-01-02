@@ -40,5 +40,7 @@ test("what cannot be an amount is not taken", () => {
 test("amounts to read and amounts to write", () => {
   expect([900000, 1250.5, 0, null, 12].map(shownMoney)).toEqual(["900,000", "1,250.50", "0", "", "12"]);
   expect([900000, 1250.5].map(plainMoney)).toEqual(["900000", "1250.50"]);
+  // a glance at €1,565.265 is a million and a half
+  expect([1565.265, 5.005, 0.005].map(shownMoney)).toEqual(["1,565.2650", "5.0050", "0.005"]);
   for (const n of [0.5, 12, 1250.5, 999999999]) expect(typedMoney(plainMoney(n)).value).toBe(n);
 });

@@ -17,7 +17,7 @@ export const written = (n, options) =>
       maximumFractionDigits: 6,
       ...options,
     })
-    .replace(/^[1-9]\d{0,2}\.\d{3}$/, "$&0");
+    .replace(/^[1-9][\d,]*\.\d{3}$/, "$&0");
 export const euro = (v) => `€${written(typeof v === "bigint" ? fromMoney(v) : Number(v))}`;
 const DAY = 86400;
 export const PERIODS = [
