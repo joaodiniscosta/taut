@@ -104,7 +104,7 @@ In the same robbery, the alarm went off at the second payment, and a minute late
 [Rob the account in the browser](https://joaodiniscosta.github.io/taut/): there is nothing to install, and no wallet is needed. Or ask for the number of a policy of your own:
 
 ```sh
-npx https://joaodiniscosta.github.io/taut/taut.tgz check my-policy.json
+npx @joaodiniscosta/taut check my-policy.json
 ```
 
 The [method and all the tables](benchmark.md) are in the repository, with the [threat model](threat-model.md) and the [security review](security-review.md). If you can get a payment past the contracts, I would like to hear about it.

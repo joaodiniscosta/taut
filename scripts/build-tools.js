@@ -1,6 +1,6 @@
-// Builds the command line (and its MCP server) into one file, packs it so that
-// `npx https://joaodiniscosta.github.io/taut/taut.tgz` runs it, and builds the
-// GitHub Action, which has to be in the repository. The same file goes to npm.
+// Builds the command line (and its MCP server) into one file, packs it for npm
+// and for https://joaodiniscosta.github.io/taut/taut.tgz, and builds the GitHub
+// Action, which has to be in the repository.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { bundle } from "./bundle.js";

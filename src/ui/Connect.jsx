@@ -7,7 +7,7 @@ import { Copy } from "./Copy";
 import { Dialog } from "./Setup";
 import { friendly } from "../lib/friendly";
 
-const PACK = "https://joaodiniscosta.github.io/taut/taut.tgz";
+const PACK = "@joaodiniscosta/taut"; // npm 12 does not run a package from an address
 const REPO = "https://github.com/joaodiniscosta/taut";
 const Snippet = ({ text, label, short }) => (
   <div className={`copy${short ? " short" : ""}`}>
