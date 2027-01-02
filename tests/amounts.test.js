@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 import { handleMessage } from "../src/agents/assistant";
 import { contextOf, genuine, verdictOf } from "../src/agents/messages";
-import { rules } from "../src/agents/policy";
+import { draftPolicy, rules } from "../src/agents/policy";
 import { dayOf, euro, fromMoney, toMoney } from "../src/lib/money";
 import { plainMoney, shownMoney, typedMoney } from "../src/lib/typed";
 import { readPolicy, termsOf, writePolicy } from "../src/policy/file";
@@ -46,6 +46,17 @@ test("a draft never takes a part of a number for the number", () => {
   ]);
   // not understood: it waits for the owner, and is not half of it
   expect(["€1'250", "1’250 €", "€1.2.3", "€5 million", "€5m"].map(limit)).toEqual([0, 0, 0, 0, 0]);
+});
+test("a model cannot make a limit come back more often than the owner wrote", async () => {
+  const model = (period) => ({
+    complete: async () => ({
+      permissions: [{ label: "Cloud", payees: ["Alder Cloud"], anyone: false, limit: 900, period }],
+    }),
+  });
+  const draft = (period) => draftPolicy(model(period), "€900 a month to Alder Cloud");
+  expect((await draft("month")).permissions[0].period).toBe("month");
+  const d = await draft("day"); // thirty times as much
+  expect([d.permissions[0].period, d.dropped]).toEqual(["once", ["a period you never wrote (day)"]]);
 });
 test("a policy file keeps every amount, and takes none that the token cannot hold", () => {
   const limit = (v) => readPolicy(file({ limit: v })).permissions[0].limit;

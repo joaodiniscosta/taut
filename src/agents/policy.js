@@ -304,6 +304,8 @@ export function check(answer, text) {
       return [];
     }
     const anyone = s.anyone === true && ANYONE.test(text);
+    const period = EVERY.find(([id, r]) => id === s.period && r.test(text))?.[0] ?? "once";
+    if (period !== s.period) dropped.push(`a period you never wrote (${String(s.period).slice(0, 20)})`);
     if (!payees.length && !anyone) return [];
     return [
       {
@@ -311,7 +313,7 @@ export function check(answer, text) {
         payees: anyone ? [] : payees,
         anyone,
         limit: s.limit,
-        period: ["once", "day", "week", "month"].includes(s.period) ? s.period : "once",
+        period,
         perPayment: said(s.max_per_payment),
         approvalAfter: said(s.ask_owner_above),
       },
