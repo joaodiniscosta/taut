@@ -92,14 +92,16 @@ export function diff(before, after, { days = 30, quote = (s) => `“${s}”` } =
       const x = termsOf(a);
       const y = termsOf(b);
       if (x.limit !== y.limit || x.period !== y.period) {
-        // What costs the same in thirty days can cost three times as much in ninety.
-        const [more, less] = [
+        // What costs less in thirty days can cost more in ninety, or in the first week. One period of the old limit is where a new one shows the most.
+        const first = y.period ? y.period / DAY : after.valid;
+        const costs = [
           [row.now, row.was],
           [long.now.parts[n], even.parts[w]],
-          x.period === y.period ? [x.limit, y.limit] : [0, 0],
-        ].find(([p, q]) => p !== q) ?? [0, 0];
+          [costOf(after, first).parts[n], costOf(before, first).parts[w]],
+          x.period === y.period ? [x.limit, y.limit] : [0, 0], // also what the owner would have to approve
+        ];
         add(
-          more === less ? null : more > less,
+          costs.some(([p, q]) => p > q) ? true : costs.some(([p, q]) => p < q) ? false : null,
           `The limit of ${name} goes from ${euro(b.limit)} ${periodCalled(b.period).each} to ${euro(a.limit)} ${periodCalled(a.period).each}.`,
           row.label,
         );
