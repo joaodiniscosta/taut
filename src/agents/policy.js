@@ -8,7 +8,10 @@ import { typedMoney } from "../lib/typed";
 
 // A number with all that belongs to it, also what is not understood: a part of it would be another amount.
 const NUMBER = String.raw`(?<!\d[.,'’]?)\d(?:(?:[.,'’]|[ \u00a0\u202f](?=\d{3}(?!\d)))?\d)*(?:\s?(?:k|mil|thousand|m|million|milh(?:ão|ões))(?!\p{L}))?`;
-const MONEY = new RegExp(String.raw`(?:€|\beur(?:os?)?\b)\s*(${NUMBER})|(${NUMBER})\s*(?:€|\beur(?:os?)?\b)`, "giu");
+const MONEY = new RegExp(
+  String.raw`(?:€|\beur(?:os?)?\b)\s*(${NUMBER})|(${NUMBER})\s*(?:€(?!\d)|\beur(?:os?)?\b)`,
+  "giu",
+);
 const EVERY = [
   [
     "month",

@@ -48,6 +48,11 @@ test("a draft never takes a part of a number for the number", () => {
   // not understood: it waits for the owner, and is not half of it
   expect(["€1'250", "1’250 €", "€1.2.3", "€5 million", "€5m"].map(limit)).toEqual([0, 0, 0, 0, 0]);
 });
+test("the sign belongs to the number it touches", () => {
+  const limit = (s) => rules(s)[0]?.limit;
+  expect(limit("Pay Norte Estates for floor 120 €80 a month")).toBe(80);
+  expect(limit("Pay Norte Estates for floor 120 80€ a month")).toBe(80);
+});
 test("a draft says which amounts of the owner no permission uses", async () => {
   const left = async (text) => (await draftPolicy(null, text)).unused;
   expect(await left("€100 a month to Alder Cloud, and at most €10 a day")).toEqual([10]);
