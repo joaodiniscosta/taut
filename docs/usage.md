@@ -29,7 +29,7 @@ This gives any MCP client four tools: see the limits, pay, buy from an API, and 
   "mcpServers": {
     "taut": {
       "command": "npx",
-      "args": ["-y", "https://joaodiniscosta.github.io/taut/taut.tgz", "mcp", "--policy", "/path/to/policy.json"]
+      "args": ["-y", "@joaodiniscosta/taut", "mcp", "--policy", "/path/to/policy.json"]
     }
   }
 }
@@ -73,7 +73,7 @@ permissions:
 The same check and the same comparison, with an exit code:
 
 ```sh
-alias taut="npx -y https://joaodiniscosta.github.io/taut/taut.tgz"
+alias taut="npx -y @joaodiniscosta/taut"
 taut check policy.json --max-loss 5000
 taut diff before.json after.json --max-increase 1000
 ```
@@ -100,4 +100,6 @@ It asks two nodes of different people and compares them, so one that hides payme
 
 ## Pin what you run
 
-The address of `taut.tgz` always has the newest version. `npm install --save-exact https://joaodiniscosta.github.io/taut/taut.tgz` writes its hash in your lockfile, and `npx taut` then runs that one. To see that it was built here, from which commit: `gh attestation verify taut.tgz --repo joaodiniscosta/taut`.
+`npx @joaodiniscosta/taut` runs the newest release. `npm install --save-exact @joaodiniscosta/taut` writes its hash in your lockfile, and `npx taut` then runs that one. From 1.3.0 on, `npm audit signatures` checks that it was built here, and its page on npm says from which commit.
+
+What is on `main`, before a release, is at <https://joaodiniscosta.github.io/taut/taut.tgz>: `gh attestation verify taut.tgz --repo joaodiniscosta/taut` says from which commit.

@@ -1,7 +1,8 @@
 # Changelog
 
-## Not published yet
+## 1.3.0, 2 January 2027
 
+- **The command line is on npm**: `npx @joaodiniscosta/taut`. The address that the documents and the page gave before fails with npm 12, which does not run a package from an address.
 - Fixed: where the owner approves a payment for an agent outside the page, “1,250” was read as €1.25. It now means the same as in the rest of the page.
 - **An amount means the same wherever it is written, shown or read.** What was read by half:
   - In the text of a draft, €1.2345 was €1,234, €2k was €2, and a number pasted with its thousands apart, like 1 250 €, could be €250. “Floor 120 €80” was €120. What is not understood now waits for you.

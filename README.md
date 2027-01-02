@@ -59,7 +59,7 @@ A policy is a short file that people can read and review:
 ```
 
 ```sh
-alias taut="npx -y https://joaodiniscosta.github.io/taut/taut.tgz"
+alias taut="npx -y @joaodiniscosta/taut"
 taut check policy.json --max-loss 5000   # signs it, attacks the agent, robs the account, and fails above 5,000
 ```
 
