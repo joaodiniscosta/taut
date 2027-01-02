@@ -3,7 +3,7 @@
 // It is strict on purpose: in a file that protects money, a key that nobody
 // knows is a mistake, not something to pass over in silence.
 import { ZeroAddress, getAddress, isAddress } from "ethers";
-import { periodCalled, readMoney } from "../lib/money";
+import { exact, periodCalled, readMoney } from "../lib/money";
 import { payee } from "../lib/payees";
 
 export const VERSION = 1;
@@ -69,7 +69,7 @@ export function readPolicy(text) {
       );
       return 0;
     }
-    if (Math.abs(v * 1e6 - Math.round(v * 1e6)) > 1e-3) bad.push(`${where} has more than six decimals.`);
+    if (v !== exact(v)) bad.push(`${where} has more than six decimals.`);
     return v;
   };
   known(raw, TOP, "Policy");

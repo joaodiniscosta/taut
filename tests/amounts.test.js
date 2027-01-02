@@ -6,6 +6,7 @@ import { contextOf, genuine, verdictOf } from "../src/agents/messages";
 import { rules } from "../src/agents/policy";
 import { euro, fromMoney, toMoney } from "../src/lib/money";
 import { plainMoney, shownMoney, typedMoney } from "../src/lib/typed";
+import { readPolicy, termsOf, writePolicy } from "../src/policy/file";
 import { dice } from "./dice";
 
 const roll = dice(7);
@@ -16,6 +17,12 @@ const AMOUNTS = Array.from({ length: 4000 }, () => {
   return fromMoney(BigInt(whole) * 1_000_000n + BigInt(roll(10 ** places) * 10 ** (6 - places)));
 }).filter((v) => v > 0 && v < 1e9);
 const wrong = (f) => AMOUNTS.filter((v) => f(v) !== v).slice(0, 5);
+const file = (o) =>
+  JSON.stringify({
+    taut: 1,
+    valid_days: 90,
+    permissions: [{ name: "Data", pays: ["meteo-feed.test"], limit: 1, every: "day", ...o }],
+  });
 
 test("the amounts that are tried have every number of decimals", () => {
   const places = new Set(AMOUNTS.map((v) => (v.toFixed(6).replace(/0+$/, "").split(".")[1] ?? "").length));
@@ -39,6 +46,13 @@ test("a draft never takes a part of a number for the number", () => {
   ]);
   // not understood: it waits for the owner, and is not half of it
   expect(["€1'250", "1’250 €", "€1.2.3", "€5 million", "€5m"].map(limit)).toEqual([0, 0, 0, 0, 0]);
+});
+test("a policy file keeps every amount, and takes none that the token cannot hold", () => {
+  const limit = (v) => readPolicy(file({ limit: v })).permissions[0].limit;
+  expect(wrong((v) => fromMoney(termsOf({ limit: limit(v), period: "day" }).limit))).toEqual([]);
+  const text = writePolicy({ valid: 90, permissions: readPolicy(file({ limit: 5.005 })).permissions });
+  expect(readPolicy(text).permissions[0].limit).toBe(5.005);
+  for (const v of [1e-10, 4e-7, 5.0000000001, 12.3456789]) expect(() => limit(v), v).toThrow("six decimals");
 });
 test("the agent pays what the bill says, also under a cent", async () => {
   for (const amount of [0.005, 0.0042, 0.25, 1.2345, 900]) {
