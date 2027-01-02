@@ -9,11 +9,16 @@ export const onTheWay = (from, to, k) => {
 export const fromMoney = (v) => Number(v) / 1e6;
 /** What came out of a sum or a product, as the token holds it: six decimals, and no 0.30000000000000004. */
 export const exact = (n) => fromMoney(toMoney(n));
-/** €1,250 or €12.50: cents only when there are any, and what is under a cent too. The token has six decimals. */
-export const euro = (v) => {
-  const n = typeof v === "bigint" ? fromMoney(v) : Number(v);
-  return `€${n.toLocaleString("en-GB", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 6 })}`;
-};
+/** 1,250 or 12.50: cents only when there are any, and what is under a cent too. 5.005 goes as 5.0050, because three digits after one mark are thousands to whoever reads it, and to this app. */
+export const written = (n, options) =>
+  n
+    .toLocaleString("en-GB", {
+      minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+      maximumFractionDigits: 6,
+      ...options,
+    })
+    .replace(/^[1-9]\d{0,2}\.\d{3}$/, "$&0");
+export const euro = (v) => `€${written(typeof v === "bigint" ? fromMoney(v) : Number(v))}`;
 const DAY = 86400;
 export const PERIODS = [
   { id: "once", seconds: 0, each: "in total" },

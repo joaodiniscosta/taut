@@ -379,7 +379,7 @@ test("J-08. A key pressed for something else does not approve a payment", () => 
 });
 
 test("J-10. An amount under a cent is shown as it is, and not as nothing or as a cent", () => {
-  expect([euro(4000n), euro(0.005), euro(1n), euro(5_005_000n)]).toEqual(["€0.004", "€0.005", "€0.000001", "€5.005"]);
+  expect([euro(4000n), euro(0.005), euro(1n), euro(5_005_000n)]).toEqual(["€0.004", "€0.005", "€0.000001", "€5.0050"]);
   expect([euro(2400), euro(12.5), euro(0.1 + 0.2), euro(0n)]).toEqual(["€2,400", "€12.50", "€0.30", "€0"]);
   // Four times the limit has to look like more, in the comment that a reviewer reads.
   const policy = (limit) =>

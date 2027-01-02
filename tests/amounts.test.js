@@ -2,7 +2,8 @@
 // try many amounts, not only the ones that somebody thought of.
 import { expect, test } from "vitest";
 import { rules } from "../src/agents/policy";
-import { fromMoney } from "../src/lib/money";
+import { euro, fromMoney } from "../src/lib/money";
+import { plainMoney, shownMoney, typedMoney } from "../src/lib/typed";
 import { dice } from "./dice";
 
 const roll = dice(7);
@@ -12,10 +13,19 @@ const AMOUNTS = Array.from({ length: 4000 }, () => {
   const whole = roll(10 ** roll(10));
   return fromMoney(BigInt(whole) * 1_000_000n + BigInt(roll(10 ** places) * 10 ** (6 - places)));
 }).filter((v) => v > 0 && v < 1e9);
+const wrong = (f) => AMOUNTS.filter((v) => f(v) !== v).slice(0, 5);
 
 test("the amounts that are tried have every number of decimals", () => {
   const places = new Set(AMOUNTS.map((v) => (v.toFixed(6).replace(/0+$/, "").split(".")[1] ?? "").length));
   expect([...places].sort()).toEqual([0, 1, 2, 3, 4, 5, 6]);
+});
+test("what the page shows is read back as the same amount, in the box and in a draft", () => {
+  for (const show of [euro, shownMoney, plainMoney])
+    expect(
+      wrong((v) => typedMoney(show(v))?.value),
+      show.name,
+    ).toEqual([]);
+  expect(wrong((v) => rules(`${euro(v)} a month to Alder Cloud`)[0]?.limit)).toEqual([]);
 });
 test("a draft never takes a part of a number for the number", () => {
   const limit = (s) => rules(`${s} a month to Alder Cloud`)[0]?.limit;

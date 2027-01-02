@@ -1,4 +1,6 @@
 // What people write in a box for money, and what it means.
+import { written } from "./money";
+
 const MOST = 1e9;
 // 1,250 or 1.250,50. After the other mark come decimals; after the same one, what may still become thousands.
 const GROUPS = /^([1-9]\d{0,2}([,. ])\d{3}(?:\2\d{3})*)(?:[.,](\d{0,2})|(?!\2)[.,](\d{3,6}))?$/;
@@ -22,13 +24,7 @@ export function typedMoney(raw) {
 const number = (v, options) => {
   if (v === null || v === undefined || v === "") return "";
   const n = Number(v);
-  return Number.isFinite(n)
-    ? n.toLocaleString("en-GB", {
-        minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
-        maximumFractionDigits: 6,
-        ...options,
-      })
-    : String(v);
+  return Number.isFinite(n) ? written(n, options) : String(v);
 };
 /** 1250.5 as 1,250.50, to read. */
 export const shownMoney = (v) => number(v);
