@@ -42,7 +42,9 @@ export const periodOf = (seconds) =>
     const n = seconds / size;
     return { id: "other", seconds, each: n === 1 ? `every ${name}` : `every ${n} ${name}s` };
   })();
-export const dayOf = (time) => new Date(time * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+/** With its year: a policy for a year ends on the day it was signed, one year later. */
+export const dayOf = (time) =>
+  new Date(time * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 export const momentOf = (time) =>
   new Date(time * 1000).toLocaleString("en-GB", {
     day: "2-digit",

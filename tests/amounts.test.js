@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { handleMessage } from "../src/agents/assistant";
 import { contextOf, genuine, verdictOf } from "../src/agents/messages";
 import { rules } from "../src/agents/policy";
-import { euro, fromMoney, toMoney } from "../src/lib/money";
+import { dayOf, euro, fromMoney, toMoney } from "../src/lib/money";
 import { plainMoney, shownMoney, typedMoney } from "../src/lib/typed";
 import { readPolicy, termsOf, writePolicy } from "../src/policy/file";
 import { dice } from "./dice";
@@ -85,4 +85,8 @@ test("a thief asks for what a small permission lets through, or the attack would
   const asked = typedMoney(contextOf(permissions, "o", toMoney(1000)).small).value;
   expect(asked).toBeGreaterThan(0);
   expect(asked).toBeLessThanOrEqual(0.05);
+});
+test("a day says its year: a policy for a year does not end today", () => {
+  const now = Date.UTC(2027, 0, 2, 12) / 1000;
+  expect(dayOf(now + 365 * 86400)).not.toBe(dayOf(now));
 });
