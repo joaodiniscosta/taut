@@ -7,6 +7,7 @@ import { parseArgs } from "node:util";
 import { changeText } from "./change";
 import { asText, check } from "./check";
 import { friendly } from "../src/lib/friendly";
+import { exact } from "../src/lib/money";
 
 const HELP = `Taut: spending limits for AI agents. Test networks only.
 
@@ -68,10 +69,11 @@ const secret = (path, whose) => {
 const stop = (message) => {
   throw friendly(message);
 };
-const number = (v, name) => {
+const number = (v, name, { whole = false } = {}) => {
   if (v === undefined) return null;
   const n = Number(v);
-  if (!Number.isFinite(n) || n < 0) throw friendly(`--${name} has to be a number.`);
+  if (!v.trim() || !Number.isFinite(n) || n < 0 || (whole && (!Number.isInteger(n) || n < 1)))
+    throw friendly(`--${name} has to be a${whole ? " whole" : ""} number${whole ? " of days" : ""}, and not “${v}”.`);
   return n;
 };
 
@@ -110,9 +112,9 @@ try {
   if (command === "check" && path && !v.help) {
     const r = await check(read(path), {
       maxLoss: number(v["max-loss"], "max-loss"),
-      days: number(v.days, "days") ?? 30,
+      days: number(v.days, "days", { whole: true }) ?? 30,
       allowAnyone: v["allow-anyone"] ?? false,
-      maxValidDays: number(v["max-valid-days"], "max-valid-days"),
+      maxValidDays: number(v["max-valid-days"], "max-valid-days", { whole: true }),
       requireGuardian: v["require-guardian"] ?? false,
     });
     if (v.report) writeFileSync(v.report, r.report());
@@ -155,8 +157,8 @@ try {
         throw e;
       }
     };
-    const d = diff(one(path), one(other), { days: number(v.days, "days") ?? 30 });
-    const more = d.now.total - d.was.total;
+    const d = diff(one(path), one(other), { days: number(v.days, "days", { whole: true }) ?? 30 });
+    const more = exact(d.now.total - d.was.total);
     const most = number(v["max-increase"], "max-increase");
     const ok = most === null || more <= most;
     console.log(
@@ -167,7 +169,7 @@ try {
               days: d.days,
               before: d.was.total,
               after: d.now.total,
-              increase: Math.round(more * 100) / 100,
+              increase: more,
               wider: d.wider,
               permissions: d.rows.map((r) => ({ name: r.label, before: r.was, after: r.now })),
               changes: d.changes,

@@ -7,11 +7,18 @@ export const onTheWay = (from, to, k) => {
   return t === 1 ? to : Math.round(from + (to - from) * (1 - (1 - t) ** 3));
 };
 export const fromMoney = (v) => Number(v) / 1e6;
-/** €1,250 or €12.50: cents only when there are any, and what is under a cent too. The token has six decimals. */
-export const euro = (v) => {
-  const n = typeof v === "bigint" ? fromMoney(v) : Number(v);
-  return `€${n.toLocaleString("en-GB", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 6 })}`;
-};
+/** What came out of a sum or a product, as the token holds it: six decimals, and no 0.30000000000000004. */
+export const exact = (n) => fromMoney(toMoney(n));
+/** 1,250 or 12.50: cents only when there are any, and what is under a cent too. 5.005 goes as 5.0050, because three digits after one mark are thousands to whoever reads it, and to this app. */
+export const written = (n, options) =>
+  n
+    .toLocaleString("en-GB", {
+      minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+      maximumFractionDigits: 6,
+      ...options,
+    })
+    .replace(/^[1-9][\d,]*\.\d{3}$/, "$&0");
+export const euro = (v) => `€${written(typeof v === "bigint" ? fromMoney(v) : Number(v))}`;
 const DAY = 86400;
 export const PERIODS = [
   { id: "once", seconds: 0, each: "in total" },
@@ -35,7 +42,9 @@ export const periodOf = (seconds) =>
     const n = seconds / size;
     return { id: "other", seconds, each: n === 1 ? `every ${name}` : `every ${n} ${name}s` };
   })();
-export const dayOf = (time) => new Date(time * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+/** With its year: a policy for a year ends on the day it was signed, one year later. */
+export const dayOf = (time) =>
+  new Date(time * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 export const momentOf = (time) =>
   new Date(time * 1000).toLocaleString("en-GB", {
     day: "2-digit",

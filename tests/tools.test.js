@@ -78,6 +78,23 @@ describe("checking a policy", () => {
     expect(run().stdout).toContain("taut check");
     expect(JSON.parse(run("check", good, "--json").stdout)).toMatchObject({ passed: true, max_loss: 400 });
   });
+  test("the command line counts like the action: to the last decimal, and in whole days", () => {
+    const [was, now] = [100.1, 100.3].map((limit) =>
+      file(`${limit}.json`, policy({}, { limit, every: "once", max_per_payment: null, approval_above: null })),
+    );
+    expect(run("diff", was, now, "--max-increase", "0.2").status).toBe(0); // and not 0.20000000000000284
+    expect(run("diff", was, now, "--max-increase", "0.199999").status).toBe(1);
+    const small = file(
+      "small.json",
+      policy({}, { limit: 100.104, every: "once", max_per_payment: null, approval_above: null }),
+    );
+    expect(JSON.parse(run("diff", was, small, "--json").stdout).increase).toBe(0.004);
+    for (const days of ["0", "1.5"]) {
+      const r = run("check", was, "--days", days);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain("--days has to be a whole number");
+    }
+  });
   const act = (inputs) => {
     const summary = file("summary.md", "");
     const out = file("output.txt", "");

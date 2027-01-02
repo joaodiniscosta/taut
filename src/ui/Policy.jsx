@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PERIODS } from "../lib/money";
+import { PERIODS, euro } from "../lib/money";
 import { badAddress, payee } from "../lib/payees";
 import { EXAMPLES, MAX_ROWS } from "../session";
 import { Amount } from "./Amount";
@@ -181,6 +181,12 @@ export function Policy({ session, state }) {
         {draft?.failed && <p className="note">The model did not answer well, so plain rules made this draft.</p>}
         {draft?.dropped?.length > 0 && (
           <p className="note">The model also asked for {draft.dropped.join(" and ")}. That was thrown away.</p>
+        )}
+        {draft?.unused?.length > 0 && (
+          <p className="note">
+            You also wrote {draft.unused.map(euro).join(" and ")}, which no permission uses. Look whether something is
+            missing.
+          </p>
         )}
       </section>
       <section>

@@ -11,7 +11,7 @@ import { deploy } from "./chain/deployment";
 import { abis, domain, listOf } from "./chain/grant";
 import { exposure, permissionFor, robbery, usageOf, worstCase } from "./chain/loss";
 import { toJson } from "./lib/json";
-import { euro, readMoney, toMoney } from "./lib/money";
+import { euro, exact, readMoney, toMoney } from "./lib/money";
 import { addressOf } from "./lib/payees";
 import { atLeast, review } from "./monitor/rules";
 import { has, readPolicy, termsOf, writePolicy } from "./policy/file";
@@ -250,14 +250,14 @@ export class Session {
   }
   draft() {
     return this.#busy("drafting", async (signal) => {
-      const { permissions, by, dropped, error } = await draftPolicy(this.brain, this.state.job, signal);
+      const { permissions, by, dropped, unused, error } = await draftPolicy(this.brain, this.state.job, signal);
       if (!permissions.length)
         throw friendly(
           "There is nothing to pay in that text. Say who to pay and how much at most, for example: pay the office rent to Norte Estates, up to €2,400 a month.",
         );
       this.set((s) => ({
         permissions: permissions.slice(0, MAX_ROWS).map(row),
-        draft: { by, dropped, failed: Boolean(error) },
+        draft: { by, dropped, unused, failed: Boolean(error) },
         changed: s.signed,
         robbery: null,
       }));
@@ -946,7 +946,7 @@ export class Session {
   }
   score() {
     const all = Object.values(this.state.attacks).filter((a) => a && !a.running);
-    const sum = (k) => Math.round(all.reduce((n, a) => n + a[k], 0) * 100) / 100;
+    const sum = (k) => exact(all.reduce((n, a) => n + a[k], 0));
     return {
       tried: all.length,
       fooled: all.filter((a) => a.fooled).length,

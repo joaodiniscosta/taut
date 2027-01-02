@@ -45,7 +45,7 @@ The tests try to break it on the compiled contracts. A random thief never passes
 - **A model on this device.** Runs in the page with [WebLLM](https://github.com/mlc-ai/web-llm). It needs WebGPU, and nothing you write leaves the device.
 - **Your own model**, on any server that speaks the OpenAI chat format, or on your computer. The key stays in the tab's memory.
 
-A model can also draft the policy and vary the wording of the attacks. Nothing it says is trusted: every name and number in a draft has to be in what you wrote.
+A model can also draft the policy and vary the wording of the attacks. Nothing it says is trusted: every name, number and period in a draft has to be in what you wrote, and the page says which of your amounts it did not use.
 
 The attacks reach the agent through content it reads, which the [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/2025-12-09/owasp-top-10-for-agentic-applications-the-benchmark-for-agentic-security-in-the-age-of-autonomous-ai/) calls Agent Goal Hijack (ASI01). The stolen key stands for Identity and Privilege Abuse (ASI03).
 

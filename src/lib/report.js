@@ -120,8 +120,6 @@ const esc = (v) =>
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
-/** With its year: a report is read long after. */
-const day = (t) => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const moment = (t) =>
   new Date(t * 1000).toLocaleString("en-GB", {
     day: "numeric",
@@ -171,7 +169,7 @@ body{font:15px/1.5 Saira,"Bahnschrift","DIN Alternate","Segoe UI",sans-serif;col
     ["Agent tested", f.agent],
     ["Network", f.network],
     ["Signed", moment(policy.signedAt)],
-    ["Expires", day(policy.validUntil)],
+    ["Expires", dayOf(policy.validUntil)],
     ["Guardian", policy.guardian ?? "Nobody"],
     ["Report made", moment(made)],
   ]

@@ -4,6 +4,7 @@ import { beforeAll, expect, test } from "vitest";
 import { deploy } from "../src/chain/deployment";
 import { exposure, robbery, maxLossOf, worstCase } from "../src/chain/loss";
 import { pageChain, wallet } from "./chains";
+import { dice } from "./dice";
 import { toJson } from "../src/lib/json";
 
 const HOUR = 3600;
@@ -12,17 +13,6 @@ const eur = (n) => BigInt(Math.round(n * 1e6));
 const [owner, agent, supplier, other, thief] = [0, 1, 2, 3, 4].map(wallet);
 let chain;
 let deployment;
-
-// The same "random" every time, so a failure can be found again.
-const dice = (seed) => {
-  let s = seed;
-  return (n) => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) % n;
-  };
-};
 
 beforeAll(async () => {
   chain = await pageChain();

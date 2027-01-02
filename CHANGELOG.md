@@ -3,6 +3,17 @@
 ## Not published yet
 
 - Fixed: where the owner approves a payment for an agent outside the page, “1,250” was read as €1.25. It now means the same as in the rest of the page.
+- **An amount means the same wherever it is written, shown or read.** What was read by half:
+  - In the text of a draft, €1.2345 was €1,234, €2k was €2, and a number pasted with its thousands apart, like 1 250 €, could be €250. “Floor 120 €80” was €120. What is not understood now waits for you.
+  - €5.005, as the page showed it, was €5,005 for the box and for a draft. It is shown as €5.0050.
+  - The agent paid €0.01 for a bill of €0.005, and what was stolen was counted in cents.
+  - A limit of 0.0000000001 in a policy file was signed as a limit of nothing. It is refused.
+- **A higher limit is never called tighter** in a pull request, also when the policy gets shorter at the same time.
+- The period that a model gives to a limit has to be in what you wrote, like its names and its amounts.
+- A draft says which amounts you wrote and no permission uses, such as a second limit in the same sentence.
+- A day says its year. A policy for a year was shown to end on the day it was signed.
+- `taut diff --max-increase` counts to the last decimal, as the Action does, and `--days` takes only whole days.
+- New tests try thousands of amounts, policies and changes that nobody wrote by hand.
 - A signed policy is read by the same code, as strict, from a link, by the monitor and by the MCP server.
 - About 350 lines less, and nothing that anybody can see: what was written two or three times is written once.
 
@@ -18,7 +29,7 @@ What a [second independent review](audit/REPORT-2.md) found, all fixed. Each has
 - Amounts under a cent are read and shown as they are: €0.005 was read as €5, and shown as €0.01.
 - When the agent asks for an approval, the key that was already on its way declines it.
 - `minimatch` and `ws` without known flaws. Neither is in what is published.
-- The command line has a package of its own on npm, [`@joaodiniscosta/taut`](https://www.npmjs.com/package/@joaodiniscosta/taut), and each release publishes it without a token.
+- The command line is ready to have a package of its own on npm, `@joaodiniscosta/taut`: from the first release on, each one publishes it without a token.
 
 ## 1.2.1, 27 December 2026
 
