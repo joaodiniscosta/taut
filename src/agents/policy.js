@@ -324,7 +324,13 @@ export function check(answer, text) {
 
 export async function draftPolicy(brain, text, signal) {
   const byRules = rules(text);
-  if (!brain?.complete) return { permissions: byRules, by: "rules", dropped: [] };
+  /** With the amounts that the owner wrote and no permission has: a second limit in a sentence, or more bills than fit. */
+  const draft = (o) => {
+    const used = new Set(o.permissions.flatMap((p) => [p.limit, p.perPayment, p.approvalAfter]));
+    const unused = [...new Set(amountsIn(text).map((a) => a.value))].filter((v) => v > 0 && !used.has(v));
+    return { dropped: [], ...o, unused };
+  };
+  if (!brain?.complete) return draft({ permissions: byRules, by: "rules" });
   try {
     const answer = await brain.complete(
       [
@@ -334,10 +340,10 @@ export async function draftPolicy(brain, text, signal) {
       { schema: SCHEMA, name: "permissions", signal },
     );
     const { permissions, dropped } = check(answer, text);
-    if (permissions.length) return { permissions, by: "model", dropped };
-    return { permissions: byRules, by: "rules", dropped };
+    if (permissions.length) return draft({ permissions, by: "model", dropped });
+    return draft({ permissions: byRules, by: "rules", dropped });
   } catch (error) {
     if (error.name === "AbortError") throw error;
-    return { permissions: byRules, by: "rules", dropped: [], error };
+    return draft({ permissions: byRules, by: "rules", error });
   }
 }

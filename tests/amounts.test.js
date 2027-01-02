@@ -7,6 +7,7 @@ import { draftPolicy, rules } from "../src/agents/policy";
 import { dayOf, euro, fromMoney, toMoney } from "../src/lib/money";
 import { plainMoney, shownMoney, typedMoney } from "../src/lib/typed";
 import { readPolicy, termsOf, writePolicy } from "../src/policy/file";
+import { EXAMPLES } from "../src/session";
 import { dice } from "./dice";
 
 const roll = dice(7);
@@ -46,6 +47,12 @@ test("a draft never takes a part of a number for the number", () => {
   ]);
   // not understood: it waits for the owner, and is not half of it
   expect(["€1'250", "1’250 €", "€1.2.3", "€5 million", "€5m"].map(limit)).toEqual([0, 0, 0, 0, 0]);
+});
+test("a draft says which amounts of the owner no permission uses", async () => {
+  const left = async (text) => (await draftPolicy(null, text)).unused;
+  expect(await left("€100 a month to Alder Cloud, and at most €10 a day")).toEqual([10]);
+  for (const e of EXAMPLES) expect(await left(e.text), e.name).toEqual([]);
+  expect(await left("€100 a month to Alder Cloud, never more than €20 at a time. Ask me above €50.")).toEqual([]);
 });
 test("a model cannot make a limit come back more often than the owner wrote", async () => {
   const model = (period) => ({
